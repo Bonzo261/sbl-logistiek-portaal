@@ -921,15 +921,24 @@ def create_app(config=None):
     @app.get("/beheer")
     @rol_vereist("beheerder")
     def beheer():
-        return render_template("beheer.html",
+        return redirect(url_for("beheer_stembureaus"))
+
+    @app.get("/beheer/chauffeurs")
+    @rol_vereist("beheerder")
+    def beheer_chauffeurs():
+        return render_template("beheer_chauffeurs.html", actief="chauffeurs",
                                n_routes=db().execute("SELECT COUNT(*) c FROM route").fetchone()["c"],
-                               n_sb=db().execute("SELECT COUNT(*) c FROM stembureau").fetchone()["c"],
+                               rijvolgorde=rijvolgorde_aan(), accepteren=instelling("accepteren_verplicht", "0") == "1", geluid=instelling("geluid_nieuw", "1") == "1",
+                               melding_chauffeur=instelling("melding_chauffeur", "1") == "1", accepteer_drempel=instelling("accepteer_drempel", "5"))
+
+    @app.get("/beheer/koppelingen")
+    @rol_vereist("beheerder")
+    def beheer_koppelingen():
+        return render_template("beheer_koppelingen.html", actief="koppelingen",
                                gateway=gateway_status(), api_sleutel=instelling("api_sleutel"),
                                sleutel=instelling("sms_sleutel"), storing_s=instelling("storing_seconden", "600"),
                                notificatie_url=instelling("notificatie_url"),
                                mail=mail_config(), mail_via_env=bool(os.environ.get("SBL_SMTP_HOST")),
-                               rijvolgorde=rijvolgorde_aan(), accepteren=instelling("accepteren_verplicht", "0") == "1", geluid=instelling("geluid_nieuw", "1") == "1",
-                               melding_chauffeur=instelling("melding_chauffeur", "1") == "1", accepteer_drempel=instelling("accepteer_drempel", "5"),
                                scherm_sleutel=instelling("scherm_sleutel"), scherm_drempel=instelling("scherm_drempel", "15"))
 
     @app.post("/beheer/routes")
@@ -938,7 +947,7 @@ def create_app(config=None):
         n = request.form.get("aantal", type=int)
         if n is None or not 1 <= n <= 200:
             flash("Kies een aantal tussen 1 en 200.")
-            return redirect(url_for("beheer"))
+            return redirect(url_for("beheer_chauffeurs"))
         for i in range(1, n + 1):
             db().execute("INSERT OR IGNORE INTO route (nummer, naam) VALUES (?,?)", (i, f"Route {i}"))
         extra = db().execute("SELECT id FROM route WHERE nummer>?", (n,)).fetchall()
@@ -952,7 +961,7 @@ def create_app(config=None):
                 db().execute("DELETE FROM route WHERE id=?", (r["id"],))
         audit(f"aantal routes {n}")
         flash(f"Aantal routes ingesteld op {n}.")
-        return redirect(url_for("beheer"))
+        return redirect(url_for("beheer_chauffeurs"))
 
     @app.post("/beheer/api-sleutel")
     @rol_vereist("beheerder")
@@ -966,7 +975,7 @@ def create_app(config=None):
             zet_instelling("api_sleutel", "")
             audit("api-sleutel (leverancier) ingetrokken")
             flash("API-koppeling uitgezet.")
-        return redirect(url_for("beheer"))
+        return redirect(url_for("beheer_koppelingen"))
 
     @app.post("/beheer/instellingen")
     @rol_vereist("beheerder")
@@ -976,7 +985,7 @@ def create_app(config=None):
             if eigen and eigen != instelling("sms_sleutel"):
                 if not re.fullmatch(r"[A-Za-z0-9_.~-]{3,64}", eigen):
                     flash("Eigen sleutel: 3 tot 64 tekens, alleen letters, cijfers en _ . ~ -")
-                    return redirect(url_for("beheer"))
+                    return redirect(url_for("beheer_koppelingen"))
                 zet_instelling("sms_sleutel", eigen)
                 audit("sms-sleutel zelf ingesteld (onveilig)")
         elif request.form.get("sleutel_modus") == "veilig":
@@ -989,7 +998,7 @@ def create_app(config=None):
         if s and 60 <= s <= 86400:
             zet_instelling("storing_seconden", s)
         flash("Instellingen opgeslagen.")
-        return redirect(url_for("beheer"))
+        return redirect(url_for("beheer_koppelingen"))
 
     @app.get("/beheer/stembureaus")
     @rol_vereist("beheerder")
@@ -1728,7 +1737,7 @@ def create_app(config=None):
             db().execute("UPDATE bericht SET status='onderweg' WHERE status='toegewezen'")
         audit(f"acceptatie door chauffeur {'aan' if aan == '1' else 'uit'}, rijvolgorde {'aan' if request.form.get('rijvolgorde') else 'uit'}")
         flash("Werkwijze opgeslagen.")
-        return redirect(url_for("beheer"))
+        return redirect(url_for("beheer_chauffeurs"))
 
     @app.post("/beheer/scherm")
     @rol_vereist("beheerder")
@@ -1744,7 +1753,7 @@ def create_app(config=None):
         if d and 1 <= d <= 600:
             zet_instelling("scherm_drempel", d)
         flash("Instellingen voor het overzichtsscherm opgeslagen.")
-        return redirect(url_for("beheer"))
+        return redirect(url_for("beheer_koppelingen"))
 
     # ---------- e-mail en wachtwoord vergeten ----------
     MAILVELDEN = (("host", "SBL_SMTP_HOST", ""), ("poort", "SBL_SMTP_POORT", "587"),
@@ -1842,7 +1851,7 @@ def create_app(config=None):
         if bev not in mail.BEVEILIGING or (poort is not None and not 1 <= poort <= 65535) or (van and not geldig_email(van)) \
                 or (url and not url.startswith(("http://", "https://"))):
             flash("Controleer de mailinstellingen (poort, beveiliging, afzenderadres, webadres).")
-            return redirect(url_for("beheer"))
+            return redirect(url_for("beheer_koppelingen"))
         zet_instelling("smtp_host", f.get("host", "").strip())
         zet_instelling("smtp_poort", poort or 587)
         zet_instelling("smtp_beveiliging", bev)
@@ -1866,7 +1875,7 @@ def create_app(config=None):
                     flash(f"Instellingen opgeslagen, maar de testmail is mislukt: {e}")
         else:
             flash("Mailinstellingen opgeslagen.")
-        return redirect(url_for("beheer"))
+        return redirect(url_for("beheer_koppelingen"))
 
     @app.get("/beheer/audit")
     @rol_vereist("beheerder")

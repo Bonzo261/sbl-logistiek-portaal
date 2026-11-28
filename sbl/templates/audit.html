@@ -1,4 +1,4 @@
-{% extends "basis.html" %}{% block inhoud %}<p><a class="knop grijs" href="{{ url_for('beheer') }}">← Terug naar beheer</a></p>
+{% extends "basis.html" %}{% block inhoud %}{% include "_beheer_tabs.html" %}
 <h1>Logboek</h1>
 <form method="get" class="rij"><label>Type <select name="type" onchange="this.form.submit()">
 <option value="">Alle</option>{% for t in types %}<option value="{{ t }}"{{ ' selected' if t == gekozen }}>{{ t }}</option>{% endfor %}</select></label>

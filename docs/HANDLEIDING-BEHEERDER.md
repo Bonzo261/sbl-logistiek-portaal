@@ -23,7 +23,7 @@ Stel het aantal routes in. Een route die nog stembureaus of openstaande berichte
 - Bij een blokkade na te veel inlogpogingen: wacht 15 minuten.
 
 ## Werkwijze
-*Beheer → Werkwijze*:
+*Beheer → Chauffeurs*:
 - **Acceptatie door chauffeur**: aan = de chauffeur moet een toegewezen stembureau eerst accepteren ("ik ga erheen"). Zolang dat niet is gebeurd kan de coördinator het naar een andere route verplaatsen; de oude route krijgt daarvan een melding. Een instelbare waarschuwing kleurt niet-geaccepteerde opdrachten oranje en later rood.
 - **Rijvolgorde**: aan = de chauffeur en de coördinator kunnen opdrachten onderweg met ▲ en ▼ eerder of later in de rij zetten. De volgorde is voor beiden zichtbaar ("Volgorde 1, 2, …"). Uit = opdrachten staan op volgorde van acceptatie.
 - **Geluid bij nieuw bericht** voor coördinatoren, en **melding voor chauffeurs** (pop-up, geluid, trillen). Beide kun je uitzetten.
@@ -35,16 +35,16 @@ Stel het aantal routes in. Een route die nog stembureaus of openstaande berichte
 - **Webhook-sleutel**: kies *huidige behouden*, *nieuwe veilige sleutel* of *zelf invullen*. Een zelfgekozen sleutel is makkelijk te raden; gebruik die alleen om te testen. Na het wijzigen moet de sleutel ook in de gateway aangepast worden.
 
 ## Koppeling voor een leverancier (API)
-Voor een softwareleverancier die zelf berichten wil aanleveren: *Beheer → Koppeling voor een softwareleverancier → API-koppeling aanzetten*. Je krijgt een eigen sleutel en het adres `…/api/v1/berichten`. Geef beide aan de leverancier, bij voorkeur via een veilig kanaal. De leverancier meldt een stembureaunummer met een JSON-verzoek (zie de README voor het voorbeeld). Het bericht verschijnt dan net als een sms in het portaal. Heb je de sleutel gedeeld met de verkeerde, of is de samenwerking voorbij: *Nieuwe sleutel genereren* of *Uitzetten* maakt de oude sleutel meteen ongeldig. De sms-gateway merkt daar niets van.
+Voor een softwareleverancier die zelf berichten wil aanleveren: *Beheer → Koppelingen → Koppeling voor een softwareleverancier → API-koppeling aanzetten*. Je krijgt een eigen sleutel en het adres `…/api/v1/berichten`. Geef beide aan de leverancier, bij voorkeur via een veilig kanaal. De leverancier meldt een stembureaunummer met een JSON-verzoek (zie de README voor het voorbeeld). Het bericht verschijnt dan net als een sms in het portaal. Heb je de sleutel gedeeld met de verkeerde, of is de samenwerking voorbij: *Nieuwe sleutel genereren* of *Uitzetten* maakt de oude sleutel meteen ongeldig. De sms-gateway merkt daar niets van.
 
 ## Overzichtsscherm
 `/scherm` toont op een grote monitor per route het aantal open opdrachten (kleur op wachttijd), wachtende berichten, klaar vandaag en een storingsbalk. Ingelogd werkt het meteen. Voor een scherm dat niet ingelogd hoeft te zijn maak je een **geheime link**. Die toont alleen nummers, namen en wachttijden, geen adressen of telefoonnummers. Wie de link heeft kan meekijken: deel hem niet en trek hem in als hij uitlekt. Instelbaar is de wachttijd waarna een route oranje en rood wordt.
 
 ## E-mail
-*Beheer → E-mail*: SMTP-server, poort, beveiliging, eventueel gebruiker en wachtwoord, afzender en webadres van de site. *Opslaan en testmail* controleert de instellingen. Zonder mail is er geen "wachtwoord vergeten"; de beheerder reset dan wachtwoorden.
+*Beheer → Koppelingen → E-mail*: SMTP-server, poort, beveiliging, eventueel gebruiker en wachtwoord, afzender en webadres van de site. *Opslaan en testmail* controleert de instellingen. Zonder mail is er geen "wachtwoord vergeten"; de beheerder reset dan wachtwoorden.
 
 ## Back-up en herstel
-*Beheer → Back-up*:
+*Beheer → Back-up en opruimen*:
 - Elke nacht vanaf 03:00 wordt automatisch een back-up gemaakt; je stelt in hoeveel er bewaard blijven.
 - **Download** af en toe een back-up en bewaar die op een andere plek. Een back-up bevat wachtwoord-hashes en 2FA-sleutels, dus bewaar hem veilig.
 - **Herstellen** vervangt alle gegevens door die uit het bestand. Doe dat alleen bewust.
@@ -68,7 +68,7 @@ Onder **Rapportage** (ook zichtbaar voor coördinatoren) staat een managementrap
 *Rapport bekijken* toont de huidige gegevens. Met **Verkiezing vastleggen** (alleen beheerders) bewaar je een kopie met alleen cijfers: stembureaunummer en -naam, route en tijdstippen. Sms-teksten, adressen en telefoonnummers worden niet bewaard. Een vastgelegd rapport blijft staan als je daarna opruimt. Bij *Opruimen* kun je de berichten ook meteen laten vastleggen onder een naam. Bij een stembureau dat meerdere keren meldt, tellen de tijden van de eerste melding.
 
 ## Opruimen na de verkiezing
-*Beheer → Opruimen*: leg eventueel eerst de rapportage vast, en wis daarna berichten, chauffeursaccounts, stembureaus (adressen en telefoonnummers), het logboek en de automatische back-ups. Je kiest zelf wat en typt ter bevestiging OPRUIMEN. Wissen kan niet ongedaan worden gemaakt. Als je de back-ups niet mee wist, maakt de app eerst een back-up; die bevat dan nog de gegevens en moet je later zelf verwijderen. Gedownloade back-ups buiten de server ruim je zelf op. Beheerders- en coördinatoraccounts blijven bestaan.
+*Beheer → Back-up en opruimen → Opruimen*: leg eventueel eerst de rapportage vast, en wis daarna berichten, chauffeursaccounts, stembureaus (adressen en telefoonnummers), het logboek en de automatische back-ups. Je kiest zelf wat en typt ter bevestiging OPRUIMEN. Wissen kan niet ongedaan worden gemaakt. Als je de back-ups niet mee wist, maakt de app eerst een back-up; die bevat dan nog de gegevens en moet je later zelf verwijderen. Gedownloade back-ups buiten de server ruim je zelf op. Beheerders- en coördinatoraccounts blijven bestaan.
 
 ## Logboek
 *Beheer → Logboek* toont de laatste 200 acties (inloggen, wachtwoorden, toewijzingen, gateway-storingen en herstel, instellingen). Filter op type met de keuzelijst bovenaan. Handig om storingen en wijzigingen na te gaan.
@@ -76,7 +76,7 @@ Onder **Rapportage** (ook zichtbaar voor coördinatoren) staat een managementrap
 ## Dagelijks en tijdens de verkiezing
 Vóór de verkiezingsdag: stembureaus gecontroleerd, accounts uitgedeeld, testsms gestuurd, gateway "verbonden", back-up gedownload.
 Op de dag: houd het overzichtsscherm of **Beheer** in de gaten voor storingen; controleer de gateway-telefoon bij een storingsmelding (stroom, bereik, app actief).
-Daarna: eventueel een back-up downloaden voor je archief, daarna *Beheer → Opruimen*.
+Daarna: eventueel een back-up downloaden voor je archief, daarna *Beheer → Back-up en opruimen → Opruimen*.
 
 ## Problemen
 | Probleem | Oplossing |

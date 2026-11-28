@@ -1,4 +1,5 @@
-{% extends "basis.html" %}{% block inhoud %}<p><a class="knop grijs" href="{{ url_for('beheer') }}">← Terug naar beheer</a></p><h1>Back-up en herstel</h1>
+{% extends "basis.html" %}{% block inhoud %}{% include "_beheer_tabs.html" %}<h1>Back-up en herstel</h1>
+<p class="klein">Opruimen na de verkiezing: <a href="{{ url_for('beheer_opruimen') }}">naar Opruimen</a></p>
 <div class="kaart"><h2>Automatische back-up</h2>
 <p class="klein">Elke nacht (vanaf 03:00) wordt een kopie van alle gegevens bewaard in de map <code>{{ map }}</code> op de server (in Docker: in het volume). Laatste back-up: <strong>{{ laatste or 'nog geen' }}</strong>.
 {% if fout %}<br><strong style="color:#dc2626">De laatste poging is mislukt: {{ fout }}</strong>{% endif %}</p>

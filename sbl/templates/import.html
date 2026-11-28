@@ -1,4 +1,4 @@
-{% extends "basis.html" %}{% block inhoud %}<p><a class="knop grijs" href="{{ url_for('beheer') }}">← Terug naar beheer</a></p>
+{% extends "basis.html" %}{% block inhoud %}{% include "_beheer_tabs.html" %}
 <h1>Stembureaus importeren</h1>
 {% if voorbeeld is none %}
 <form method="post" enctype="multipart/form-data" class="kaart" id="uploadform"><input type="hidden" name="csrf" value="{{ csrf_token() }}">

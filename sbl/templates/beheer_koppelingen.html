@@ -1,21 +1,5 @@
-{% extends "basis.html" %}{% block inhoud %}<h1>Beheer</h1>
-<div class="rij"><a class="knop" href="{{ url_for('beheer_stembureaus') }}">Stembureaus ({{ n_sb }})</a>
-<a class="knop" href="{{ url_for('beheer_import') }}">Importeren</a>
-<a class="knop" href="{{ url_for('beheer_gebruikers') }}">Gebruikers</a>
-<a class="knop" href="{{ url_for('beheer_backup_pagina') }}">Back-up</a>
-<a class="knop" href="{{ url_for('beheer_opruimen') }}">Opruimen</a>
-<a class="knop" href="{{ url_for('beheer_bescheiden') }}">Stembescheiden</a>
-<a class="knop grijs" href="{{ url_for('beheer_audit') }}">Logboek</a></div>
-<div class="kaart"><h2>Werkwijze</h2>
-<form method="post" action="{{ url_for('beheer_werkwijze') }}" class="rij"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<label><input type="checkbox" name="geluid_nieuw" value="1" {% if geluid %}checked{% endif %}> Geluidssignaal in het portaal bij een nieuw bericht</label>
-<label><input type="checkbox" name="melding_chauffeur" value="1" {% if melding_chauffeur %}checked{% endif %}> Melding (pop-up, geluid, trillen) bij een nieuwe opdracht op de routepagina</label>
-<label><input type="checkbox" name="accepteren_verplicht" value="1" {% if accepteren %}checked{% endif %}> Chauffeur moet een toegewezen stembureau eerst accepteren</label><br><label><input type="checkbox" name="rijvolgorde" value="1" {% if rijvolgorde %}checked{% endif %}> Rijvolgorde: opdrachten onderweg kunnen door de chauffeur en de coördinator omhoog of omlaag worden gezet</label>
-<label>Waarschuwen als niet geaccepteerd na <input type="number" name="accepteer_drempel" min="1" max="120" value="{{ accepteer_drempel }}" style="width:5rem"> minuten (rood na het dubbele)</label><button>Opslaan</button></form>
-<p class="klein">Aan: een toegewezen opdracht staat eerst als "wacht op acceptatie". Zolang de chauffeur niet heeft geaccepteerd, kan de coördinator de opdracht naar een andere route verplaatsen. Uit: opdrachten gaan direct naar "onderweg" (zoals nu). Zet je dit uit, dan gaan opdrachten die nog op acceptatie wachten direct naar "onderweg". Het geluidssignaal speelt alleen op een geopende portaalpagina nadat de gebruiker daar op <em>Geluid aan</em> heeft geklikt (een browser staat geluid anders niet toe); elke gebruiker kan het op zijn eigen apparaat aan- of uitzetten.</p></div>
-<div class="kaart"><h2>Aantal routes</h2>
-<form method="post" action="{{ url_for('beheer_routes') }}" class="rij"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<input type="number" name="aantal" min="1" max="200" value="{{ n_routes or 1 }}"><button>Opslaan</button></form></div>
+{% extends "basis.html" %}{% block inhoud %}{% include "_beheer_tabs.html" %}
+<h1>Koppelingen</h1>
 <div class="kaart"><h2>Sms-ontvangst en bewaking</h2>
 {% set g = gateway %}{% macro leeftijd(s) %}{% if s < 90 %}{{ s }} seconden{% elif s < 5400 %}{{ (s/60)|round|int }} minuten{% else %}{{ (s/3600)|round(1) }} uur{% endif %}{% endmacro %}
 <p><b>Gateway:</b> {% if g.toestand == 'ok' %}<span style="color:var(--succes)">● verbonden</span>{% elif g.toestand == 'storing' %}<span style="color:var(--gevaar)">● storing</span>{% else %}<span style="color:#475569">● nog geen heartbeat ontvangen</span>{% endif %}<br>
