@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS bericht (
 );
 CREATE TABLE IF NOT EXISTS gebruiker (
   id INTEGER PRIMARY KEY, naam TEXT UNIQUE NOT NULL, hash TEXT NOT NULL,
-  rol TEXT NOT NULL CHECK (rol IN ('beheerder','coordinator','chauffeur')),
+  rol TEXT NOT NULL CHECK (rol IN ('beheerder','coordinator','chauffeur','ontvanger')),
   route_id INTEGER REFERENCES route(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS instelling (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -64,4 +64,16 @@ CREATE TABLE IF NOT EXISTS verkiezing_bescheiden (
   id INTEGER PRIMARY KEY, verkiezing_id INTEGER NOT NULL REFERENCES verkiezing(id) ON DELETE CASCADE,
   regel_id INTEGER NOT NULL, verkiezing_naam TEXT NOT NULL, soort_naam TEXT NOT NULL, categorie TEXT NOT NULL DEFAULT 'overig',
   volgorde TEXT NOT NULL DEFAULT '', aantal INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS ontvangst (
+  bericht_id INTEGER PRIMARY KEY REFERENCES bericht(id) ON DELETE CASCADE,
+  ontvangen_op TEXT NOT NULL, door TEXT, opmerking TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS ontvangst_aantal (
+  bericht_id INTEGER NOT NULL REFERENCES bericht(id) ON DELETE CASCADE,
+  verkiezing_id INTEGER NOT NULL REFERENCES bescheiden_verkiezing(id) ON DELETE CASCADE,
+  soort_id INTEGER NOT NULL REFERENCES bescheiden_soort(id) ON DELETE CASCADE,
+  aantal INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (bericht_id, verkiezing_id, soort_id)
 );

@@ -53,3 +53,6 @@ Een rode balk "Storing: de sms-gateway heeft zich al lang niet gemeld" betekent 
 - Houd het portaal open in één browservenster; laat het scherm niet in slaapstand gaan.
 - Controleer bij twijfel het adres en bel de voorzitter, vooral bij een niet herkend nummer.
 - Log uit op gedeelde computers.
+
+## Ontvangst op de centrale locatie
+Staat de controle op de centrale locatie aan, dan heb je in het menu ook **Ontvangst**. Zoek een stembureau op nummer, druk op **Klopt** als alles is zoals de chauffeur opgaf, of kies **Aantallen** om de ontvangen aantallen in te voeren, met een opmerking bij een afwijking. Standaard zie je wat nog moet binnenkomen; met de keuzelijst bekijk je ook de afwijkingen en alles wat al is ontvangen.

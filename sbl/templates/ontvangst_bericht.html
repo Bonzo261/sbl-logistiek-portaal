@@ -1,0 +1,23 @@
+{% extends "basis.html" %}{% block inhoud %}<p><a class="knop grijs" href="{{ terug }}">← Terug</a></p>
+<h1>Ontvangst</h1>
+<p><strong>Stembureau {{ b.sb_nummer }} – {{ b.sb_naam }}</strong><br><span class="klein">Controleer wat er binnenkomt. De chauffeur gaf het aantal tussen haakjes op.</span></p>
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+{% for bl in blokken %}<div class="kaart"><h2>{{ bl.naam }}{% if blokken|length > 1 %} <span class="klein">({{ bl.datum }})</span>{% endif %}</h2>
+{% for x in bl.soorten %}{% set k = (bl.id, x.id) %}<div class="rij" style="align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:8px;margin:10px 0">
+<label for="a_{{ bl.id }}_{{ x.id }}" style="font-size:1.05rem;flex:1 1 0;min-width:0">{{ x.naam }} <span class="klein">({{ opgegeven.get(k, '–') }})</span></label>
+<span class="teller" style="white-space:nowrap;flex:none">
+<button type="button" class="grijs" data-d="-1" aria-label="Minder {{ x.naam }}" style="min-width:48px;min-height:48px;font-size:1.4rem">−</button>
+<input id="a_{{ bl.id }}_{{ x.id }}" name="a_{{ bl.id }}_{{ x.id }}" value="{{ eerder.get(k, opgegeven.get(k, '')) }}" inputmode="numeric" pattern="[0-9]*" maxlength="4" size="3" style="text-align:center;font-size:1.3rem;width:3.2em;min-height:48px">
+<button type="button" class="grijs" data-d="1" aria-label="Meer {{ x.naam }}" style="min-width:48px;min-height:48px;font-size:1.4rem">+</button></span></div>{% endfor %}</div>{% endfor %}
+<label>Opmerking (bijv. beschadigde zegel) <input name="opmerking" maxlength="300" value="{{ bestaand.opmerking if bestaand else '' }}" style="width:100%"></label>
+<div class="rij" style="margin-top:.8rem"><button name="actie" value="opslaan" class="groen" style="min-height:52px;font-size:1.1rem">Opslaan</button>
+<button name="actie" value="niets" class="rood" formnovalidate>Niets ontvangen</button>
+{% if bestaand %}<button name="actie" value="ongedaan" class="grijs" formnovalidate>Ontvangst ongedaan maken</button>{% endif %}</div>
+{% if bestaand %}<p class="klein">Vastgelegd door {{ bestaand.door }} om {{ bestaand.ontvangen_op[11:16] }}.</p>{% endif %}
+</form>
+<script>
+document.querySelectorAll('.teller button').forEach(function(k){k.addEventListener('click',function(){
+ var i=k.parentNode.querySelector('input');var n=parseInt(i.value,10);if(isNaN(n))n=0;
+ n=Math.max(0,Math.min(9999,n+parseInt(k.dataset.d,10)));i.value=n;});});
+</script>{% endblock %}

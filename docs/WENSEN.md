@@ -35,6 +35,8 @@ Drie wensen die samen één onderdeel vormen, samen met "Spullen registreren" hi
 **Inschatting:** middelgroot (twee tot drie dagen), omdat het datamodel, het formulier voor de chauffeur en het rapport veranderen.
 
 ### 2. Controle op de centrale locatie
+**Status: gebouwd** als aparte optie binnen de module Stembescheiden (Beheer → Stembescheiden → *Controle op de centrale locatie*), met een eigen rol *ontvanger*. De ontvangstgegevens zitten nog niet in het vastgelegde archief van een verkiezing; dat kan later.
+
 **Wens:** de chauffeurs brengen de spullen naar een centrale locatie; daar moet gecontroleerd worden dat alles wat is ingevuld ook daadwerkelijk wordt ontvangen.
 
 **Haalbaarheid: goed**, nadat de registratie per verkiezing bestaat.

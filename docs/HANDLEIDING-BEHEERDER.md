@@ -86,3 +86,8 @@ Daarna: eventueel een back-up downloaden voor je archief, daarna *Beheer → Bac
 | Gebruiker kan niet inloggen | Wachtwoord resetten via Gebruikers; bij 2FA-probleem 2FA resetten |
 | Bericht zonder stembureau | Nummer staat niet in de lijst; het bericht komt als niet herkend binnen. Wijs handmatig toe of voeg het stembureau toe |
 | Database kwijt na herstart | Volume stond niet op `/data` (zie de installatiehandleiding) |
+
+## Controle op de centrale locatie
+Onder *Beheer → Stembescheiden* kun je naast de module ook **Controle op de centrale locatie** aanzetten (alleen mogelijk als Stembescheiden aan staat). Er verschijnt dan een pagina **Ontvangst**. Daar staat per afgerond stembureau wat de chauffeur opgaf; de ontvanger bevestigt met **Klopt** of voert de ontvangen aantallen in, eventueel met een opmerking, of kiest **Niets ontvangen**. Afwijkingen zijn direct zichtbaar, de totalen laten zien wat nog moet binnenkomen, en met *Excel downloaden* haal je alles op (bijvoorbeeld als invoer voor het overdrachtsdocument).
+
+Voor de balie op de centrale locatie kun je een gebruiker met de rol **ontvanger** aanmaken (*Beheer → Gebruikers*). Die ziet alleen de pagina Ontvangst, zonder telefoonnummers, adressen of instellingen. Coördinatoren en beheerders hebben de pagina ook.
