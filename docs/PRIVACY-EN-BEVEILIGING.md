@@ -17,7 +17,7 @@ Dit document beschrijft welke gegevens het portaal verwerkt en hoe het die besch
 De app gebruikt geen externe diensten, trackers of lettertype-servers. Verkeer naar buiten gaat alleen naar de meldings-URL (bijv. ntfy) en de SMTP-server die de beheerder zelf instelt. De melding bij een storing bevat geen persoonsgegevens.
 
 ## Toegang
-- Drie rollen: beheerder, coördinator en chauffeur. Een chauffeur ziet alleen de opdrachten van zijn eigen route.
+- Vier rollen: beheerder, coördinator, chauffeur en (optioneel) ontvanger. Een chauffeur ziet alleen de opdrachten van zijn eigen route. Een ontvanger (balie op de centrale locatie) ziet alleen de pagina Ontvangst: stembureaunummers, namen en aantallen, geen adressen of telefoonnummers.
 - Beheerders en coördinatoren moeten tweestapsverificatie gebruiken (standaard).
 - Na 10 mislukte inlogpogingen in 15 minuten volgt een blokkade. Foute sleutels op de webhook en heartbeat worden per IP-adres begrensd (30 per 15 minuten).
 - Sessies vervallen bij een wachtwoordwijziging, reset of 2FA-reset. Cookies zijn `HttpOnly`, `SameSite=Lax` en bij HTTPS `Secure`. Formulieren zijn beschermd tegen CSRF.
