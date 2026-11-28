@@ -71,11 +71,12 @@ Besluiten van 28 november 2026. Dit is het ontwerp voor het eerste onderdeel van
 
 **Uitgangspunten**
 - De module staat standaard uit en is in Beheer aan te zetten. Uit = niets verandert; aan = de chauffeur krijgt bij **Klaar** een extra stap.
-- Stemopneming verschilt per verkiezing of gemeente, dus welke soorten er zijn, is instelbaar en niet vast.
+- Stemopneming en gebruikte verpakking verschillen per verkiezing en per gemeente, dus de soorten zijn volledig instelbaar en niet vast.
 - Alleen vastleggen: geen verwachte aantallen en geen afwijkingsmelding. De controle gebeurt later op de centrale locatie.
 
 **Beheer**
-- *Soorten stembescheiden*: een lijst die de beheerder zelf kan aanpassen. Standaard: stembussen/transportboxen, enveloppen met proces-verbaal, tassen, kratten.
+- *Soorten stembescheiden*: de beheerder bepaalt zelf welke soorten er zijn en hoe ze heten. De ene gemeente werkt met een transportbox, een andere met een tas, een derde met een stembus. De beheerder kan soorten toevoegen, hernoemen, uitzetten en de volgorde bepalen. De app dwingt geen vaste set af; bij het eerste aanzetten staan er alleen voorbeelden klaar (transportbox, stembus, envelop met proces-verbaal, tas, krat) die je kunt gebruiken of verwijderen.
+- Elke soort kan optioneel worden gekoppeld aan een categorie voor het overdrachtsdocument (Model N 5): *transportbox/stembus*, *envelop met proces-verbaal* of *overig*. Zo kunnen later de totalen voor N 5 worden samengesteld, ook als gemeenten andere namen gebruiken.
 - *Verkiezingen van de dag*: de beheerder maakt één of meer verkiezingen aan (naam en datum) en kiest per verkiezing welke soorten daarbij horen (bijvoorbeeld bij decentrale stemopneming alleen enveloppen).
 - *Invullen verplicht*: ja of nee. Bij ja kan de chauffeur pas afronden als de aantallen zijn ingevuld; bij nee kan hij het overslaan en kan de coördinator later aanvullen. De beheerder kan per soort een standaardaantal instellen dat vooraf is ingevuld.
 
