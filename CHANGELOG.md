@@ -2,6 +2,10 @@
 
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
+## [Niet uitgebracht]
+### Toegevoegd
+- Optionele module Stembescheiden (Beheer → Stembescheiden, standaard uit): eigen soorten (transportbox, stembus, tas, krat, enz.) en verkiezingen van de dag; de chauffeur geeft bij Klaar per verkiezing aan wat hij meeneemt (invullen verplicht of niet); coördinator en beheerder kunnen aantallen aanvullen en corrigeren
+
 ## [1.0.1] – 2026-11-27
 ### Gewijzigd
 - Docker: gunicorn draait met threads (2 werkers × 4 threads), zodat een traag of leeg verzoek de app niet blokkeert

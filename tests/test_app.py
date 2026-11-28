@@ -909,3 +909,121 @@ def test_rapportage(client):
     assert client.get("/rapportage/999").status_code == 404
     client.post("/rapportage/1/verwijder", data={"csrf": t})
     assert "Test 2026" not in client.get("/rapportage").get_data(as_text=True)
+
+
+def test_stembescheiden_module(client):
+    import sqlite3
+    maak_admin(client)
+    t = token(client)
+    con = sqlite3.connect(client.application.config["DATABASE"])
+    if con.execute("SELECT COUNT(*) FROM route").fetchone()[0] == 0:
+        con.execute("INSERT INTO route (nummer) VALUES (1)")
+    rid = con.execute("SELECT id FROM route ORDER BY nummer LIMIT 1").fetchone()[0]
+    con.execute("INSERT INTO stembureau (nummer, naam) VALUES (51, 'Bescheiden-test')")
+    sid = con.execute("SELECT id FROM stembureau WHERE nummer=51").fetchone()[0]
+    bids = []
+    for _ in range(3):
+        cur = con.execute("INSERT INTO bericht (stembureau_id, tekst, status, route_id, ontvangen, onderweg_op) VALUES (?, '51', 'onderweg', ?, "
+                          "'2026-01-01 10:00:00', '2026-01-01 10:01:00')", (sid, rid))
+        bids.append(cur.lastrowid)
+    con.commit(); con.close()
+
+    def status(b):
+        c = sqlite3.connect(client.application.config["DATABASE"]); r = c.execute("SELECT status FROM bericht WHERE id=?", (b,)).fetchone()[0]; c.close(); return r
+
+    # module uit: oude gedrag, geen extra stap
+    assert "/bescheiden" not in client.get(f"/route/{rid}").get_data(as_text=True)
+    client.post(f"/bericht/{bids[0]}/klaar", data={"csrf": t})
+    assert status(bids[0]) == "klaar"
+
+    # beheer: voorbeelden, verkiezing, module aan + verplicht
+    client.post("/beheer/bescheiden", data={"csrf": t, "actie": "voorbeelden"})
+    page = client.get("/beheer/bescheiden").get_data(as_text=True)
+    assert "Transportbox" in page and "Stembus" in page
+    client.post("/beheer/bescheiden", data={"csrf": t, "actie": "soort_toevoegen", "naam": "Tas", "categorie": "overig", "standaard": "2"})
+    con = sqlite3.connect(client.application.config["DATABASE"])
+    soorten = [r[0] for r in con.execute("SELECT id FROM bescheiden_soort WHERE naam IN ('Transportbox','Tas') ORDER BY id")]
+    con.close()
+    client.post("/beheer/bescheiden", data={"csrf": t, "actie": "verkiezing_toevoegen", "naam": "Gemeenteraad", "datum": "2026-03-18",
+                                            "soort": [str(x) for x in soorten]})
+    client.post("/beheer/bescheiden", data={"csrf": t, "actie": "instellingen", "module": "1", "verplicht": "1"})
+    assert f"/bericht/{bids[1]}/bescheiden" in client.get(f"/route/{rid}").get_data(as_text=True)
+    form = client.get(f"/bericht/{bids[1]}/bescheiden").get_data(as_text=True)
+    assert "Gemeenteraad" in form and "Transportbox" in form and 'value="2"' in form  # standaard Tas = 2
+
+    # verplicht: afronden zonder aantallen kan niet
+    client.post(f"/bericht/{bids[1]}/klaar", data={"csrf": t})  # beheerder mag direct
+    assert status(bids[1]) == "klaar"
+    r = client.post(f"/bericht/{bids[2]}/bescheiden", data={"csrf": t, "actie": "klaar"}, follow_redirects=True)
+    assert status(bids[2]) == "klaar"  # beheerder is niet verplicht
+    # ongeldige invoer
+    con = sqlite3.connect(client.application.config["DATABASE"])
+    cur = con.execute("INSERT INTO bericht (stembureau_id, tekst, status, route_id, ontvangen, onderweg_op) VALUES (?, '51', 'onderweg', ?, "
+                      "'2026-01-01 10:00:00', '2026-01-01 10:01:00')", (sid, rid)); nieuw = cur.lastrowid; con.commit(); con.close()
+    vid = sqlite3.connect(client.application.config["DATABASE"]).execute("SELECT id FROM bescheiden_verkiezing").fetchone()[0]
+    client.post(f"/bericht/{nieuw}/bescheiden", data={"csrf": t, "actie": "klaar", f"a_{vid}_{soorten[0]}": "abc"})
+    assert status(nieuw) == "onderweg"
+    client.post(f"/bericht/{nieuw}/bescheiden", data={"csrf": t, "actie": "klaar", f"a_{vid}_{soorten[0]}": "3", f"a_{vid}_{soorten[1]}": "1"})
+    assert status(nieuw) == "klaar"
+    con = sqlite3.connect(client.application.config["DATABASE"])
+    assert sorted(r[0] for r in con.execute("SELECT aantal FROM bescheiden_aantal WHERE bericht_id=?", (nieuw,))) == [1, 3]
+    # in gebruikte soort en verkiezing kunnen niet worden verwijderd
+    client.post("/beheer/bescheiden", data={"csrf": t, "actie": "soort_verwijder", "id": str(soorten[0])})
+    assert con.execute("SELECT COUNT(*) FROM bescheiden_soort WHERE id=?", (soorten[0],)).fetchone()[0] == 1
+    # bericht verwijderen ruimt de aantallen op
+    client.post(f"/bericht/{nieuw}/verwijder", data={"csrf": t})
+    assert con.execute("SELECT COUNT(*) FROM bescheiden_aantal WHERE bericht_id=?", (nieuw,)).fetchone()[0] == 0
+
+
+def test_stembescheiden_als_chauffeur(client):
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School A", "adres": "Dorpsstraat 1", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
+    post(c, "/beheer/gebruikers/bulk", {"voorvoegsel": "r", "route_id": ["1", "2"]}, "/beheer/gebruikers/bulk")
+    ids = re.findall(r'class="sel" name="uid" value="(\d+)"', c.get("/beheer/gebruikers").get_data(as_text=True))
+    for i, uid in enumerate(ids):
+        post(c, f"/beheer/gebruikers/{uid}/wachtwoord", {"nieuw": f"chauffeur-wachtwoord{i}"}, "/beheer/gebruikers")
+
+    def chauffeur(naam, ww):
+        k = c.application.test_client()
+        post(k, "/login", {"naam": naam, "wachtwoord": ww})
+        post(k, "/account/wachtwoord", {"huidig": ww, "nieuw": ww + "x", "nieuw2": ww + "x"}, "/account/nieuw-wachtwoord")
+        return k
+    ch1, ch2 = chauffeur("r1", "chauffeur-wachtwoord0"), chauffeur("r2", "chauffeur-wachtwoord1")
+    post(c, "/beheer/bescheiden", {"actie": "voorbeelden"}, "/beheer/bescheiden")
+    import sqlite3
+    con = sqlite3.connect(c.application.config["DATABASE"])
+    soorten = [r[0] for r in con.execute("SELECT id FROM bescheiden_soort WHERE naam IN ('Transportbox','Tas') ORDER BY id")]
+    con.close()
+    post(c, "/beheer/bescheiden", {"actie": "verkiezing_toevoegen", "naam": "Raad", "datum": "2026-03-18", "soort": [str(x) for x in soorten]}, "/beheer/bescheiden")
+    post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1", "verplicht": "1"}, "/beheer/bescheiden")
+    vid = sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT id FROM bescheiden_verkiezing").fetchone()[0]
+
+    k = sleutel(c)
+    c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
+    post(c, "/bericht/1/route", {"route_id": "1"}, "/portaal")
+
+    def status():
+        d = sqlite3.connect(c.application.config["DATABASE"]); r = d.execute("SELECT status FROM bericht WHERE id=1").fetchone()[0]; d.close(); return r
+
+    assert 'href="/bericht/1/bescheiden"' in ch1.get("/route/1").get_data(as_text=True)
+    assert ch2.get("/bericht/1/bescheiden").status_code == 403           # andere route
+    assert "Transportbox" in ch1.get("/bericht/1/bescheiden").get_data(as_text=True)
+    # directe Klaar-aanroep wordt omgeleid naar het invulscherm
+    r = post(ch1, "/bericht/1/klaar", tokenurl="/route/1")
+    assert status() == "onderweg"
+    # verplicht: overslaan en lege velden worden geweigerd
+    post(ch1, "/bericht/1/bescheiden", {"actie": "overslaan"}, "/bericht/1/bescheiden")
+    assert status() == "onderweg"
+    post(ch1, "/bericht/1/bescheiden", {"actie": "klaar", f"a_{vid}_{soorten[0]}": ""}, "/bericht/1/bescheiden")
+    assert status() == "onderweg"
+    post(ch1, "/bericht/1/bescheiden", {"actie": "klaar", f"a_{vid}_{soorten[0]}": "4", f"a_{vid}_{soorten[1]}": "2"}, "/bericht/1/bescheiden")
+    assert status() == "klaar"
+    # niet verplicht: overslaan mag
+    post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1"}, "/beheer/bescheiden")
+    c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
+    post(c, "/bericht/2/route", {"route_id": "1"}, "/portaal")
+    post(ch1, "/bericht/2/bescheiden", {"actie": "overslaan"}, "/bericht/2/bescheiden")
+    d = sqlite3.connect(c.application.config["DATABASE"])
+    assert d.execute("SELECT status FROM bericht WHERE id=2").fetchone()[0] == "klaar"

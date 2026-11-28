@@ -30,11 +30,12 @@ def nu(app=None):
 
 
 
-AUDIT_TYPES = ["Gateway", "Berichten", "Inloggen en account", "Gebruikers", "Stembureaus en routes", "Instellingen", "Back-up", "Rapportage", "Opruimen", "Overig"]
+AUDIT_TYPES = ["Gateway", "Berichten", "Inloggen en account", "Gebruikers", "Stembureaus en routes", "Instellingen", "Back-up", "Stembescheiden", "Rapportage", "Opruimen", "Overig"]
 _AUDIT_REGELS = [
     ("Gateway", ("gateway",)),
     ("Berichten", ("bericht ",)),
     ("Back-up", ("back-up",)),
+    ("Stembescheiden", ("stembescheiden",)),
     ("Rapportage", ("rapportage",)),
     ("Opruimen", ("opgeruimd",)),
     ("Gebruikers", ("gebruiker", "bulk:", "selectie:", "wachtwoordenlijst", "wachtwoord gereset", "2fa gereset", "e-mailadres")),
@@ -633,6 +634,155 @@ def create_app(config=None):
         terug = request.form.get("terug", "")
         return redirect(terug if terug.startswith("/") and not terug.startswith("//") else url_for("start"))
 
+    # ---------- optionele module: stembescheiden ----------
+    CATEGORIEEN = {"transportbox": "Transportbox/stembus", "envelop": "Envelop met proces-verbaal", "overig": "Overig"}
+    VOORBEELDEN = [("Transportbox", "transportbox", 1), ("Stembus", "transportbox", 0), ("Envelop met proces-verbaal", "envelop", 1),
+                   ("Tas", "overig", 0), ("Krat", "overig", 0)]
+
+    def bescheiden_blokken(bid=None):
+        """Actieve verkiezingen met hun actieve soorten (en, bij een bericht, de al ingevulde aantallen).
+        Leeg als de module uit staat of er niets is ingesteld."""
+        if instelling("bescheiden_module", "0") != "1":
+            return []
+        blokken = []
+        for v in db().execute("SELECT * FROM bescheiden_verkiezing WHERE actief=1 ORDER BY datum, id"):
+            soorten = [dict(x) for x in db().execute(
+                """SELECT s.* FROM bescheiden_soort s JOIN bescheiden_verkiezing_soort k ON k.soort_id=s.id
+                   WHERE k.verkiezing_id=? AND s.actief=1 ORDER BY s.volgorde, s.id""", (v["id"],))]
+            if not soorten:
+                continue
+            for x in soorten:
+                row = db().execute("SELECT aantal FROM bescheiden_aantal WHERE bericht_id=? AND verkiezing_id=? AND soort_id=?",
+                                   (bid, v["id"], x["id"])).fetchone() if bid else None
+                x["waarde"] = row["aantal"] if row else x["standaard"]
+                x["ingevuld"] = row is not None
+            blokken.append({"id": v["id"], "naam": v["naam"], "datum": v["datum"], "soorten": soorten})
+        return blokken
+
+    def bescheiden_verplicht():
+        return instelling("bescheiden_verplicht", "0") == "1"
+
+    def markeer_klaar(bid):
+        db().execute("UPDATE bericht SET status='klaar', klaar_op=? WHERE id=? AND status='onderweg'", (nu(app), bid))
+        audit(f"bericht {bid} klaar")
+
+    @app.route("/bericht/<int:bid>/bescheiden", methods=["GET", "POST"])
+    @rol_vereist("beheerder", "coordinator", "chauffeur")
+    def bericht_bescheiden(bid):
+        b = db().execute("""SELECT b.*, s.nummer AS sb_nummer, s.naam AS sb_naam FROM bericht b
+                            LEFT JOIN stembureau s ON s.id=b.stembureau_id WHERE b.id=?""", (bid,)).fetchone()
+        if not b:
+            abort(404)
+        if g.gebruiker["rol"] == "chauffeur" and b["route_id"] != g.gebruiker["route_id"]:
+            abort(403)
+        terug = url_for("route_pagina", route_id=b["route_id"]) if b["route_id"] else url_for("portaal")
+        blokken = bescheiden_blokken(bid)
+        if not blokken or b["status"] not in ("onderweg", "klaar"):
+            return redirect(terug)
+        if request.method == "POST":
+            actie = request.form.get("actie", "klaar")
+            verplicht = bescheiden_verplicht() and g.gebruiker["rol"] == "chauffeur"
+            if actie == "overslaan":
+                if verplicht:
+                    flash("Het invullen van de stembescheiden is verplicht.")
+                    return redirect(url_for("bericht_bescheiden", bid=bid))
+                markeer_klaar(bid)
+                return redirect(terug)
+            waarden = []
+            for bl in blokken:
+                for x in bl["soorten"]:
+                    ruw = request.form.get(f"a_{bl['id']}_{x['id']}", "").strip()
+                    if ruw == "":
+                        if verplicht:
+                            flash("Vul alle aantallen in.")
+                            return redirect(url_for("bericht_bescheiden", bid=bid))
+                        continue
+                    if not re.fullmatch(r"[0-9]{1,4}", ruw):
+                        flash("Een aantal moet een getal van 0 tot 9999 zijn.")
+                        return redirect(url_for("bericht_bescheiden", bid=bid))
+                    waarden.append((bid, bl["id"], x["id"], int(ruw)))
+            db().execute("DELETE FROM bescheiden_aantal WHERE bericht_id=?", (bid,))
+            db().executemany("INSERT INTO bescheiden_aantal (bericht_id, verkiezing_id, soort_id, aantal) VALUES (?,?,?,?)", waarden)
+            audit(f"bericht {bid} stembescheiden opgeslagen")
+            if actie == "klaar":
+                markeer_klaar(bid)
+            return redirect(terug)
+        return render_template("bescheiden.html", b=b, blokken=blokken, terug=terug,
+                               verplicht=bescheiden_verplicht() and g.gebruiker["rol"] == "chauffeur")
+
+    @app.get("/beheer/bescheiden")
+    @rol_vereist("beheerder")
+    def beheer_bescheiden():
+        soorten = db().execute("SELECT * FROM bescheiden_soort ORDER BY volgorde, id").fetchall()
+        verk = []
+        for v in db().execute("SELECT * FROM bescheiden_verkiezing ORDER BY datum DESC, id DESC"):
+            d = dict(v)
+            d["soorten"] = {r["soort_id"] for r in db().execute("SELECT soort_id FROM bescheiden_verkiezing_soort WHERE verkiezing_id=?", (v["id"],))}
+            verk.append(d)
+        return render_template("beheer_bescheiden.html", soorten=soorten, verk=verk, categorieen=CATEGORIEEN,
+                               module=instelling("bescheiden_module", "0") == "1", verplicht=bescheiden_verplicht(),
+                               vandaag=nu(app)[:10])
+
+    @app.post("/beheer/bescheiden")
+    @rol_vereist("beheerder")
+    def beheer_bescheiden_opslaan():
+        f, c = request.form, db()
+        actie = f.get("actie", "")
+        sid = f.get("id", "")
+        sid = int(sid) if sid.isdigit() else None
+        getal = lambda k, m=9999: min(int(f.get(k, "0")), m) if re.fullmatch(r"[0-9]{1,6}", f.get(k, "0") or "0") else 0
+        if actie == "instellingen":
+            zet_instelling("bescheiden_module", "1" if f.get("module") else "0")
+            zet_instelling("bescheiden_verplicht", "1" if f.get("verplicht") else "0")
+            audit(f"stembescheiden: module {'aan' if f.get('module') else 'uit'}, verplicht {'ja' if f.get('verplicht') else 'nee'}")
+        elif actie == "voorbeelden":
+            n = c.execute("SELECT COALESCE(MAX(volgorde),0) m FROM bescheiden_soort").fetchone()["m"]
+            for i, (naam, cat, st) in enumerate(VOORBEELDEN, 1):
+                c.execute("INSERT INTO bescheiden_soort (naam, categorie, standaard, volgorde) VALUES (?,?,?,?)", (naam, cat, st, n + i))
+            audit("stembescheiden: voorbeeldsoorten toegevoegd")
+        elif actie in ("soort_toevoegen", "soort_opslaan"):
+            naam = f.get("naam", "").strip()[:60]
+            cat = f.get("categorie") if f.get("categorie") in CATEGORIEEN else "overig"
+            if not naam:
+                flash("Geef de soort een naam.")
+            elif actie == "soort_toevoegen":
+                n = c.execute("SELECT COALESCE(MAX(volgorde),0) m FROM bescheiden_soort").fetchone()["m"]
+                c.execute("INSERT INTO bescheiden_soort (naam, categorie, standaard, volgorde) VALUES (?,?,?,?)", (naam, cat, getal("standaard", 999), n + 1))
+                audit(f"stembescheiden: soort {naam} toegevoegd")
+            elif sid:
+                c.execute("UPDATE bescheiden_soort SET naam=?, categorie=?, standaard=?, actief=?, volgorde=? WHERE id=?",
+                          (naam, cat, getal("standaard", 999), 1 if f.get("actief") else 0, getal("volgorde"), sid))
+                audit(f"stembescheiden: soort {naam} gewijzigd")
+        elif actie == "soort_verwijder" and sid:
+            if c.execute("SELECT 1 FROM bescheiden_aantal WHERE soort_id=?", (sid,)).fetchone():
+                flash("Deze soort is al ingevuld; zet hem uit in plaats van te verwijderen.")
+            else:
+                c.execute("DELETE FROM bescheiden_soort WHERE id=?", (sid,))
+                audit("stembescheiden: soort verwijderd")
+        elif actie in ("verkiezing_toevoegen", "verkiezing_opslaan"):
+            naam = f.get("naam", "").strip()[:80]
+            datum = f.get("datum", "").strip()
+            if not naam or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", datum):
+                flash("Geef een naam en een datum op.")
+            else:
+                if actie == "verkiezing_toevoegen":
+                    sid = c.execute("INSERT INTO bescheiden_verkiezing (naam, datum, actief) VALUES (?,?,1)", (naam, datum)).lastrowid
+                elif sid:
+                    c.execute("UPDATE bescheiden_verkiezing SET naam=?, datum=?, actief=? WHERE id=?", (naam, datum, 1 if f.get("actief") else 0, sid))
+                if sid:
+                    c.execute("DELETE FROM bescheiden_verkiezing_soort WHERE verkiezing_id=?", (sid,))
+                    for x in f.getlist("soort"):
+                        if x.isdigit() and c.execute("SELECT 1 FROM bescheiden_soort WHERE id=?", (int(x),)).fetchone():
+                            c.execute("INSERT INTO bescheiden_verkiezing_soort (verkiezing_id, soort_id) VALUES (?,?)", (sid, int(x)))
+                    audit(f"stembescheiden: verkiezing {naam} opgeslagen")
+        elif actie == "verkiezing_verwijder" and sid:
+            if c.execute("SELECT 1 FROM bescheiden_aantal WHERE verkiezing_id=?", (sid,)).fetchone():
+                flash("Bij deze verkiezing zijn al aantallen ingevuld; zet hem uit in plaats van te verwijderen.")
+            else:
+                c.execute("DELETE FROM bescheiden_verkiezing WHERE id=?", (sid,))
+                audit("stembescheiden: verkiezing verwijderd")
+        return redirect(url_for("beheer_bescheiden"))
+
     @app.post("/bericht/<int:bid>/klaar")
     @rol_vereist("beheerder", "coordinator", "chauffeur")
     def bericht_klaar(bid):
@@ -641,8 +791,9 @@ def create_app(config=None):
             abort(404)
         if g.gebruiker["rol"] == "chauffeur" and b["route_id"] != g.gebruiker["route_id"]:
             abort(403)
-        db().execute("UPDATE bericht SET status='klaar', klaar_op=? WHERE id=? AND status='onderweg'", (nu(app), bid))
-        audit(f"bericht {bid} klaar")
+        if g.gebruiker["rol"] == "chauffeur" and bescheiden_verplicht() and bescheiden_blokken(bid) and b["status"] == "onderweg":
+            return redirect(url_for("bericht_bescheiden", bid=bid))
+        markeer_klaar(bid)
         terug = request.form.get("terug", "")
         return redirect(terug if terug.startswith("/") and not terug.startswith("//") else url_for("start"))
 
@@ -675,7 +826,7 @@ def create_app(config=None):
         items = route_items(route_id)
         laatste_melding = db().execute("SELECT COALESCE(MAX(id),0) m FROM route_melding WHERE route_id=?", (route_id,)).fetchone()["m"]
         return render_template("route.html", route=route, items=items, laatste_melding=laatste_melding,
-                               rijvolgorde=rijvolgorde_aan(),
+                               rijvolgorde=rijvolgorde_aan(), bescheiden_actief=bool(bescheiden_blokken()),
                                melding=instelling("melding_chauffeur", "1") == "1")
 
     def rijvolgorde_aan():

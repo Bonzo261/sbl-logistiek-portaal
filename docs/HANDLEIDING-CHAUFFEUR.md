@@ -28,6 +28,10 @@ Bij elke opdracht zie je het stembureau, het adres en de voorzitter. Er zijn dri
 ### Volgorde van je opdrachten
 Heb je meer dan één opdracht onderweg, dan staat bij elke opdracht "Volgorde 1", "Volgorde 2", enzovoort. Staat de rijvolgorde aan, dan zie je rechts bij elke opdracht twee pijltjes. Met **▲** zet je de opdracht eerder, met **▼** later. De coördinator kan de volgorde ook aanpassen; je ziet het dan vanzelf veranderen.
 
+### Stembescheiden invullen (als dat is aangezet)
+Tik je op **Klaar**, dan verschijnt eerst een scherm "Stembescheiden". Daar geef je per verkiezing aan wat je meeneemt, bijvoorbeeld transportboxen, enveloppen, tassen of kratten. Gebruik **−** en **+** om het aantal aan te passen. Er staat al een standaardaantal; pas het alleen aan als het anders is. Tik dan op **Opslaan en klaar**.
+Staat er ook een knop *Alleen klaar, zonder aantallen*, dan mag je het overslaan. Is invullen verplicht, dan kun je pas afronden nadat je alle aantallen hebt ingevuld.
+
 ## 4. Als de coördinator iets verplaatst
 Is een opdracht die je nog niet had geaccepteerd naar een andere route verplaatst? Dan zie je een melding dat dit stembureau aan een andere route is toegewezen. Je hoeft er niets mee te doen.
 
