@@ -1075,3 +1075,81 @@ def test_stembescheiden_overzicht_rapport_en_excel(client):
     wb = openpyxl.load_workbook(io.BytesIO(x.data))
     assert "Stembescheiden totaal" in wb.sheetnames and "Stembescheiden per stembureau" in wb.sheetnames
     assert wb["Stembescheiden totaal"]["D2"].value in (5, 2)
+
+
+def test_ontvangst_centrale_locatie(client):
+    import sqlite3
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
+    for n in ("5", "6"):
+        post(c, "/beheer/stembureaus/opslaan", {"nummer": n, "naam": f"School {n}", "adres": "x", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
+    post(c, "/beheer/bescheiden", {"actie": "voorbeelden"}, "/beheer/bescheiden")
+    d = sqlite3.connect(c.application.config["DATABASE"])
+    soorten = [r[0] for r in d.execute("SELECT id FROM bescheiden_soort WHERE naam IN ('Transportbox','Tas') ORDER BY id")]
+    d.close()
+    post(c, "/beheer/bescheiden", {"actie": "verkiezing_toevoegen", "naam": "Raad", "datum": "2026-03-18", "soort": [str(x) for x in soorten]}, "/beheer/bescheiden")
+    post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1"}, "/beheer/bescheiden")
+    vid = sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT id FROM bescheiden_verkiezing").fetchone()[0]
+    post(c, "/beheer/gebruikers/nieuw", {"naam": "balie", "wachtwoord": "ontvanger-ww-123", "rol": "ontvanger"}, "/beheer/gebruikers")
+    ok = c.application.test_client()
+    post(ok, "/login", {"naam": "balie", "wachtwoord": "ontvanger-ww-123"})
+    # optie uit: niets te zien
+    assert "te ontvangen" not in ok.get("/ontvangst", follow_redirects=True).get_data(as_text=True)
+    assert c.get("/bericht/1/ontvangst").status_code == 404
+    post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1", "ontvangst": "1"}, "/beheer/bescheiden")
+    k = sleutel(c)
+    for n in ("5", "6"):
+        c.post(f"/api/sms?sleutel={k}", json={"message": n})
+        post(c, f"/bericht/{n and (1 if n == '5' else 2)}/route", {"route_id": "1"}, "/portaal")
+    post(c, "/bericht/1/bescheiden", {"actie": "klaar", f"a_{vid}_{soorten[0]}": "4", f"a_{vid}_{soorten[1]}": "2"}, "/bericht/1/bescheiden")
+    post(c, "/bericht/2/klaar", {}, "/portaal")  # zonder aantallen
+    # ontvanger ziet alleen de ontvangstpagina
+    assert ok.get("/", follow_redirects=False).headers["Location"].endswith("/ontvangst")
+    assert ok.get("/portaal").status_code == 403 and ok.get("/stembescheiden").status_code == 403
+    assert ok.get("/ontvangst/excel").status_code == 403
+    pagina = ok.get("/ontvangst").get_data(as_text=True)
+    assert "School 5" in pagina and "Transportbox 4" in pagina and ">2<" in pagina
+    # zonder opgave kan niet "klopt"
+    post(ok, "/bericht/2/ontvangst", {"actie": "klopt"}, "/ontvangst")
+    assert "School 6" in ok.get("/ontvangst").get_data(as_text=True)
+    # klopt
+    post(ok, "/bericht/1/ontvangst", {"actie": "klopt"}, "/ontvangst")
+    assert "School 5" not in ok.get("/ontvangst").get_data(as_text=True)
+    assert "✓ klopt" in ok.get("/ontvangst?toon=ontvangen").get_data(as_text=True)
+    # afwijking met opmerking
+    post(ok, "/bericht/1/ontvangst", {"actie": "opslaan", f"a_{vid}_{soorten[0]}": "3", f"a_{vid}_{soorten[1]}": "2", "opmerking": "zegel stuk"}, "/ontvangst")
+    af = ok.get("/ontvangst?toon=afwijking").get_data(as_text=True)
+    assert "afwijking" in af and "zegel stuk" in af
+    post(ok, "/bericht/1/ontvangst", {"actie": "opslaan", f"a_{vid}_{soorten[0]}": "abc"}, "/ontvangst")
+    assert "zegel stuk" in ok.get("/ontvangst?toon=afwijking").get_data(as_text=True)  # ongeldige invoer verandert niets
+    # zonder opgave: alles invullen telt niet als afwijking
+    post(ok, "/bericht/2/ontvangst", {"actie": "opslaan", f"a_{vid}_{soorten[0]}": "1", f"a_{vid}_{soorten[1]}": "1"}, "/ontvangst")
+    assert "School 6" not in ok.get("/ontvangst?toon=afwijking").get_data(as_text=True)
+    # ongedaan maken
+    post(ok, "/bericht/2/ontvangst", {"actie": "ongedaan"}, "/ontvangst")
+    assert "School 6" in ok.get("/ontvangst").get_data(as_text=True)
+    # Excel voor coördinator/beheerder
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(c.get("/ontvangst/excel").data))
+    assert wb.sheetnames == ["Per stembureau", "Totaal"]
+    # verwijderen van een gebruikte soort kan niet
+    post(c, "/beheer/bescheiden", {"actie": "soort_verwijder", "id": str(soorten[0])}, "/beheer/bescheiden")
+    assert sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT COUNT(*) FROM bescheiden_soort WHERE id=?", (soorten[0],)).fetchone()[0] == 1
+
+
+def test_migratie_rol_ontvanger_in_oude_database(tmp_path):
+    import sqlite3
+    from sbl.app import migreer
+    con = sqlite3.connect(tmp_path / "oud.db")
+    con.executescript("""CREATE TABLE gebruiker (id INTEGER PRIMARY KEY, naam TEXT UNIQUE NOT NULL, hash TEXT NOT NULL,
+        rol TEXT NOT NULL CHECK (rol IN ('beheerder','coordinator','chauffeur')), route_id INTEGER);
+        INSERT INTO gebruiker (naam, hash, rol) VALUES ('a','h','beheerder');""")
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute("INSERT INTO gebruiker (naam, hash, rol) VALUES ('o','h','ontvanger')")
+    con.rollback()
+    migreer(con)
+    migreer(con)  # herhaald uitvoeren kan geen kwaad
+    con.execute("INSERT INTO gebruiker (naam, hash, rol) VALUES ('o','h','ontvanger')")
+    assert con.execute("SELECT COUNT(*) FROM gebruiker").fetchone()[0] == 2
+    assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"

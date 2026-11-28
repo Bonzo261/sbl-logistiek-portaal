@@ -21,7 +21,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from . import importer, mail, rapport, totp
 
 HIER = os.path.dirname(__file__)
-ROLLEN = ("beheerder", "coordinator", "chauffeur")
+ROLLEN = ("beheerder", "coordinator", "chauffeur", "ontvanger")
 
 
 def nu(app=None):
@@ -35,7 +35,7 @@ _AUDIT_REGELS = [
     ("Gateway", ("gateway",)),
     ("Berichten", ("bericht ",)),
     ("Back-up", ("back-up",)),
-    ("Stembescheiden", ("stembescheiden",)),
+    ("Stembescheiden", ("stembescheiden", "ontvangst")),
     ("Rapportage", ("rapportage",)),
     ("Opruimen", ("opgeruimd",)),
     ("Gebruikers", ("gebruiker", "bulk:", "selectie:", "wachtwoordenlijst", "wachtwoord gereset", "2fa gereset", "e-mailadres")),
@@ -56,6 +56,16 @@ def audit_type(actie):
 def migreer(c):
     """Maakt tabellen/kolommen aan; veilig om herhaald uit te voeren (ook na herstel van een oude back-up)."""
     c.executescript(open(os.path.join(HIER, "schema.sql")).read())
+    # oudere databases kennen de rol 'ontvanger' nog niet in de CHECK van tabel gebruiker: versoepel die op de aanbevolen manier
+    sql = (c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='gebruiker'").fetchone() or [""])[0] or ""
+    if "'chauffeur')" in sql and "'ontvanger'" not in sql:
+        versie = c.execute("PRAGMA schema_version").fetchone()[0]
+        c.execute("PRAGMA writable_schema=ON")
+        c.execute("UPDATE sqlite_master SET sql=replace(sql, ?, ?) WHERE type='table' AND name='gebruiker'",
+                  ("'chauffeur')", "'chauffeur','ontvanger')"))
+        c.execute(f"PRAGMA schema_version={versie + 1}")
+        c.execute("PRAGMA writable_schema=OFF")
+        c.commit()
     kolommen = {k[1] for k in c.execute("PRAGMA table_info(gebruiker)")}
     for kol, typ in (("totp_geheim", "TEXT"), ("totp_laatst", "INTEGER NOT NULL DEFAULT 0"),
                      ("herstel", "TEXT NOT NULL DEFAULT '[]'"),
@@ -155,10 +165,13 @@ def create_app(config=None):
             elif (g.gebruiker["moet_wijzigen"]
                   and request.endpoint not in ("wachtwoord_verplicht", "wachtwoord_wijzigen", "logout", "static")):
                 return redirect(url_for("wachtwoord_verplicht"))
-            elif (app.config["TWEEFA_VERPLICHT"] and g.gebruiker["rol"] != "chauffeur"
+            elif (app.config["TWEEFA_VERPLICHT"] and g.gebruiker["rol"] in ("beheerder", "coordinator")
                   and not g.gebruiker["totp_geheim"]
                   and request.endpoint not in ("account", "tweefa_start", "tweefa_bevestig", "wachtwoord_wijzigen", "logout", "static")):
                 return redirect(url_for("account"))
+
+    def ontvangst_aan():
+        return instelling("bescheiden_module", "0") == "1" and instelling("ontvangst_module", "0") == "1"
 
     def rol_vereist(*rollen):
         def deco(f):
@@ -176,8 +189,9 @@ def create_app(config=None):
     def sjabloon_context():
         gb = g.get("gebruiker")
         return {"gebruiker": gb, "nu_tijd": nu(app),
-                "storing": bool(gb and gb["rol"] != "chauffeur" and storing_nu(db())),
-                "bescheiden_module": bool(gb and gb["rol"] != "chauffeur" and instelling("bescheiden_module", "0") == "1")}
+                "storing": bool(gb and gb["rol"] in ("beheerder", "coordinator") and storing_nu(db())),
+                "bescheiden_module": bool(gb and gb["rol"] in ("beheerder", "coordinator") and instelling("bescheiden_module", "0") == "1"),
+                "ontvangst_module": bool(gb and gb["rol"] in ("beheerder", "coordinator", "ontvanger") and ontvangst_aan())}
 
     # ---------- helpers ----------
     def advies_route(bericht):
@@ -204,6 +218,10 @@ def create_app(config=None):
             if g.gebruiker["route_id"]:
                 return redirect(url_for("route_pagina", route_id=g.gebruiker["route_id"]))
             return render_template("melding.html", tekst="Aan dit account is nog geen route gekoppeld.")
+        if g.gebruiker["rol"] == "ontvanger":
+            if ontvangst_aan():
+                return redirect(url_for("ontvangst_overzicht"))
+            return render_template("melding.html", tekst="De controle op de centrale locatie staat niet aan.")
         return redirect(url_for("portaal"))
 
     @app.route("/setup", methods=["GET", "POST"])
@@ -284,7 +302,7 @@ def create_app(config=None):
         return render_template("account.html", geheim=geheim, n_herstel=n_herstel,
                                uri=totp.uri(geheim, g.gebruiker["naam"]) if geheim else None,
                                qr=totp.qr_svg(totp.uri(geheim, g.gebruiker["naam"])) if geheim else None,
-                               verplicht=app.config["TWEEFA_VERPLICHT"] and g.gebruiker["rol"] != "chauffeur")
+                               verplicht=app.config["TWEEFA_VERPLICHT"] and g.gebruiker["rol"] in ("beheerder", "coordinator"))
 
     @app.post("/account/2fa/start")
     def tweefa_start():
@@ -723,6 +741,163 @@ def create_app(config=None):
         return render_template("bescheiden.html", b=b, blokken=blokken, terug=terug,
                                verplicht=bescheiden_verplicht() and g.gebruiker["rol"] == "chauffeur")
 
+    # ---------- controle op de centrale locatie ----------
+    def ontvangst_gegevens():
+        """Alle afgeronde opdrachten met opgegeven en ontvangen aantallen, en de totalen per verkiezing en soort."""
+        c = db()
+        naam = {(r["vid"], r["sid"]): (r["verkiezing"], r["soort"]) for r in c.execute(
+            "SELECT v.id AS vid, v.naam AS verkiezing, s.id AS sid, s.naam AS soort FROM bescheiden_verkiezing v, bescheiden_soort s")}
+        volgorde = {(r["verkiezing_id"], r["soort_id"]): i for i, r in enumerate(c.execute(
+            """SELECT k.verkiezing_id, k.soort_id FROM bescheiden_verkiezing_soort k JOIN bescheiden_verkiezing v ON v.id=k.verkiezing_id
+               JOIN bescheiden_soort s ON s.id=k.soort_id ORDER BY v.datum, v.id, s.volgorde, s.id"""))}
+        opgegeven, ontvangen = {}, {}
+        for r in c.execute("SELECT * FROM bescheiden_aantal"):
+            opgegeven.setdefault(r["bericht_id"], {})[(r["verkiezing_id"], r["soort_id"])] = r["aantal"]
+        for r in c.execute("SELECT * FROM ontvangst_aantal"):
+            ontvangen.setdefault(r["bericht_id"], {})[(r["verkiezing_id"], r["soort_id"])] = r["aantal"]
+        regels, tot = [], {}
+        ont = {r["bericht_id"]: r for r in c.execute("SELECT * FROM ontvangst")}
+        onderweg = c.execute("SELECT COUNT(*) n FROM bericht WHERE status='onderweg'").fetchone()["n"]
+        for r in c.execute("""SELECT b.id, b.klaar_op, s.nummer, s.naam, rt.nummer AS route FROM bericht b
+                              LEFT JOIN stembureau s ON s.id=b.stembureau_id LEFT JOIN route rt ON rt.id=b.route_id
+                              WHERE b.status='klaar' ORDER BY b.klaar_op DESC, b.id DESC"""):
+            op, on = opgegeven.get(r["id"], {}), ontvangen.get(r["id"], {})
+            o = ont.get(r["id"])
+            if not o:
+                status = "open"
+            elif op and any(on.get(k, 0) != op.get(k, 0) for k in set(op) | set(on)):
+                status = "afwijking"
+            else:
+                status = "ontvangen"
+            regels.append({"id": r["id"], "nummer": r["nummer"], "naam": r["naam"] or "", "route": r["route"], "klaar": r["klaar_op"] or "",
+                           "status": status, "opgegeven": op, "ontvangen": on, "opmerking": o["opmerking"] if o else "",
+                           "door": o["door"] if o else "", "ontvangen_op": o["ontvangen_op"] if o else ""})
+            for k, a in op.items():
+                t = tot.setdefault(k, {"opgegeven": 0, "ontvangen": 0, "open": 0})
+                t["opgegeven"] += a
+                if not o:
+                    t["open"] += a
+            for k, a in on.items():
+                tot.setdefault(k, {"opgegeven": 0, "ontvangen": 0, "open": 0})["ontvangen"] += a
+        totalen = [{"verkiezing": naam.get(k, ("?", "?"))[0], "soort": naam.get(k, ("?", "?"))[1], **t,
+                    "verschil": t["ontvangen"] - (t["opgegeven"] - t["open"])}
+                   for k, t in sorted(tot.items(), key=lambda kv: volgorde.get(kv[0], 10**6))]
+        return regels, totalen, onderweg, naam
+
+    def ontvangst_tekst(waarden, naam):
+        per = {}
+        for k in sorted(waarden, key=lambda k: k):
+            v, sname = naam.get(k, ("?", "?"))
+            per.setdefault(v, []).append(f"{sname} {waarden[k]}")
+        if len(per) == 1:
+            return ", ".join(next(iter(per.values())))
+        return " · ".join(f"{v}: {', '.join(t)}" for v, t in per.items())
+
+    @app.get("/ontvangst")
+    @rol_vereist("beheerder", "coordinator", "ontvanger")
+    def ontvangst_overzicht():
+        if not ontvangst_aan():
+            return render_template("melding.html", tekst="De controle op de centrale locatie staat niet aan (Beheer, Stembescheiden).")
+        regels, totalen, onderweg, naam = ontvangst_gegevens()
+        toon = request.args.get("toon", "open")
+        q = request.args.get("q", "").strip().lower()
+        telling = {"open": 0, "ontvangen": 0, "afwijking": 0}
+        for x in regels:
+            telling[x["status"]] += 1
+        rijen = [x for x in regels
+                 if (toon == "alles" or toon == x["status"] or (toon == "open" and x["status"] == "open"))
+                 and (not q or q in str(x["nummer"]).lower() or q in x["naam"].lower())]
+        for x in rijen:
+            x["tekst_opgegeven"] = ontvangst_tekst(x["opgegeven"], naam)
+            x["tekst_ontvangen"] = ontvangst_tekst(x["ontvangen"], naam)
+        return render_template("ontvangst.html", rijen=rijen, totalen=totalen, onderweg=onderweg, telling=telling, toon=toon,
+                               q=request.args.get("q", ""), totaal_klaar=len(regels))
+
+    @app.route("/bericht/<int:bid>/ontvangst", methods=["GET", "POST"])
+    @rol_vereist("beheerder", "coordinator", "ontvanger")
+    def bericht_ontvangst(bid):
+        if not ontvangst_aan():
+            abort(404)
+        c = db()
+        b = c.execute("""SELECT b.*, s.nummer AS sb_nummer, s.naam AS sb_naam FROM bericht b
+                         LEFT JOIN stembureau s ON s.id=b.stembureau_id WHERE b.id=?""", (bid,)).fetchone()
+        if not b or b["status"] != "klaar":
+            abort(404)
+        terug = url_for("ontvangst_overzicht")
+        blokken = bescheiden_blokken(bid)
+        if not blokken:
+            return redirect(terug)
+        opgegeven = {(r["verkiezing_id"], r["soort_id"]): r["aantal"] for r in c.execute("SELECT * FROM bescheiden_aantal WHERE bericht_id=?", (bid,))}
+        bestaand = c.execute("SELECT * FROM ontvangst WHERE bericht_id=?", (bid,)).fetchone()
+        eerder = {(r["verkiezing_id"], r["soort_id"]): r["aantal"] for r in c.execute("SELECT * FROM ontvangst_aantal WHERE bericht_id=?", (bid,))}
+        if request.method == "POST":
+            actie = request.form.get("actie", "opslaan")
+            opm = request.form.get("opmerking", "").strip()[:300]
+            if actie == "ongedaan":
+                c.execute("DELETE FROM ontvangst WHERE bericht_id=?", (bid,))
+                c.execute("DELETE FROM ontvangst_aantal WHERE bericht_id=?", (bid,))
+                audit(f"stembescheiden-ontvangst ongedaan gemaakt voor stembureau {b['sb_nummer']}")
+                return redirect(terug)
+            waarden = {}
+            for bl in blokken:
+                for x in bl["soorten"]:
+                    k = (bl["id"], x["id"])
+                    if actie == "klopt":
+                        if k in opgegeven:
+                            waarden[k] = opgegeven[k]
+                    elif actie == "niets":
+                        waarden[k] = 0
+                    else:
+                        ruw = request.form.get(f"a_{k[0]}_{k[1]}", "").strip()
+                        if not re.fullmatch(r"[0-9]{1,4}", ruw):
+                            flash("Vul bij elke soort het ontvangen aantal in (een getal van 0 tot 9999).")
+                            return redirect(url_for("bericht_ontvangst", bid=bid))
+                        waarden[k] = int(ruw)
+            if actie == "klopt" and not waarden:
+                flash("De chauffeur heeft geen aantallen opgegeven. Vul de ontvangen aantallen zelf in.")
+                return redirect(url_for("bericht_ontvangst", bid=bid))
+            c.execute("DELETE FROM ontvangst_aantal WHERE bericht_id=?", (bid,))
+            c.executemany("INSERT INTO ontvangst_aantal (bericht_id, verkiezing_id, soort_id, aantal) VALUES (?,?,?,?)",
+                          [(bid, k[0], k[1], a) for k, a in waarden.items()])
+            c.execute("""INSERT INTO ontvangst (bericht_id, ontvangen_op, door, opmerking) VALUES (?,?,?,?)
+                         ON CONFLICT(bericht_id) DO UPDATE SET ontvangen_op=excluded.ontvangen_op, door=excluded.door, opmerking=excluded.opmerking""",
+                      (bid, nu(app), g.gebruiker["naam"], opm))
+            afw = bool(opgegeven) and any(waarden.get(k, 0) != opgegeven.get(k, 0) for k in set(opgegeven) | set(waarden))
+            audit(f"stembescheiden-ontvangst stembureau {b['sb_nummer']}: {'afwijking' if afw else 'komt overeen'}")
+            return redirect(terug)
+        return render_template("ontvangst_bericht.html", b=b, blokken=blokken, opgegeven=opgegeven, eerder=eerder, bestaand=bestaand, terug=terug)
+
+    @app.get("/ontvangst/excel")
+    @rol_vereist("beheerder", "coordinator")
+    def ontvangst_excel():
+        if not ontvangst_aan():
+            abort(404)
+        from flask import send_file
+        regels, totalen, onderweg, naam = ontvangst_gegevens()
+        import openpyxl
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Per stembureau"
+        ws.append(["Nummer", "Naam", "Route", "Verkiezing", "Soort", "Opgegeven", "Ontvangen", "Verschil", "Status", "Opmerking", "Ontvangen door", "Tijd"])
+        status_tekst = {"open": "nog te ontvangen", "ontvangen": "ontvangen", "afwijking": "afwijking"}
+        for x in regels:
+            for k in sorted(set(x["opgegeven"]) | set(x["ontvangen"])):
+                op, on = x["opgegeven"].get(k), x["ontvangen"].get(k)
+                klaar = x["status"] != "open"
+                ws.append([x["nummer"], x["naam"], x["route"], naam.get(k, ("?", "?"))[0], naam.get(k, ("?", "?"))[1], op,
+                           on if klaar else None, (on or 0) - (op or 0) if klaar else None,
+                           status_tekst[x["status"]], x["opmerking"], x["door"], x["ontvangen_op"]])
+        w2 = wb.create_sheet("Totaal")
+        w2.append(["Verkiezing", "Soort", "Opgegeven", "Ontvangen", "Nog te ontvangen", "Verschil (ontvangen t.o.v. opgegeven)"])
+        for t in totalen:
+            w2.append([t["verkiezing"], t["soort"], t["opgegeven"], t["ontvangen"], t["open"], t["verschil"]])
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        audit("stembescheiden-ontvangst gedownload")
+        return send_file(buf, as_attachment=True, download_name="ontvangst-centrale-locatie.xlsx",
+                         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
     @app.get("/beheer/bescheiden")
     @rol_vereist("beheerder")
     def beheer_bescheiden():
@@ -734,7 +909,7 @@ def create_app(config=None):
             verk.append(d)
         return render_template("beheer_bescheiden.html", soorten=soorten, verk=verk, categorieen=CATEGORIEEN,
                                module=instelling("bescheiden_module", "0") == "1", verplicht=bescheiden_verplicht(),
-                               vandaag=nu(app)[:10])
+                               ontvangst=instelling("ontvangst_module", "0") == "1", vandaag=nu(app)[:10])
 
     @app.post("/beheer/bescheiden")
     @rol_vereist("beheerder")
@@ -747,7 +922,9 @@ def create_app(config=None):
         if actie == "instellingen":
             zet_instelling("bescheiden_module", "1" if f.get("module") else "0")
             zet_instelling("bescheiden_verplicht", "1" if f.get("verplicht") else "0")
-            audit(f"stembescheiden: module {'aan' if f.get('module') else 'uit'}, verplicht {'ja' if f.get('verplicht') else 'nee'}")
+            zet_instelling("ontvangst_module", "1" if f.get("ontvangst") else "0")
+            audit(f"stembescheiden: module {'aan' if f.get('module') else 'uit'}, verplicht {'ja' if f.get('verplicht') else 'nee'}, "
+                  f"controle centrale locatie {'aan' if f.get('ontvangst') else 'uit'}")
         elif actie == "voorbeelden":
             n = c.execute("SELECT COALESCE(MAX(volgorde),0) m FROM bescheiden_soort").fetchone()["m"]
             for i, (naam, cat, st) in enumerate(VOORBEELDEN, 1):
@@ -767,7 +944,7 @@ def create_app(config=None):
                           (naam, cat, getal("standaard", 999), 1 if f.get("actief") else 0, getal("volgorde"), sid))
                 audit(f"stembescheiden: soort {naam} gewijzigd")
         elif actie == "soort_verwijder" and sid:
-            if c.execute("SELECT 1 FROM bescheiden_aantal WHERE soort_id=?", (sid,)).fetchone():
+            if c.execute("SELECT 1 FROM bescheiden_aantal WHERE soort_id=? UNION SELECT 1 FROM ontvangst_aantal WHERE soort_id=?", (sid, sid)).fetchone():
                 flash("Deze soort is al ingevuld; zet hem uit in plaats van te verwijderen.")
             else:
                 c.execute("DELETE FROM bescheiden_soort WHERE id=?", (sid,))
@@ -789,7 +966,7 @@ def create_app(config=None):
                             c.execute("INSERT INTO bescheiden_verkiezing_soort (verkiezing_id, soort_id) VALUES (?,?)", (sid, int(x)))
                     audit(f"stembescheiden: verkiezing {naam} opgeslagen")
         elif actie == "verkiezing_verwijder" and sid:
-            if c.execute("SELECT 1 FROM bescheiden_aantal WHERE verkiezing_id=?", (sid,)).fetchone():
+            if c.execute("SELECT 1 FROM bescheiden_aantal WHERE verkiezing_id=? UNION SELECT 1 FROM ontvangst_aantal WHERE verkiezing_id=?", (sid, sid)).fetchone():
                 flash("Bij deze verkiezing zijn al aantallen ingevuld; zet hem uit in plaats van te verwijderen.")
             else:
                 c.execute("DELETE FROM bescheiden_verkiezing WHERE id=?", (sid,))
