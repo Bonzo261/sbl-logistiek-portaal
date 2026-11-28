@@ -1,0 +1,16 @@
+{% extends "basis.html" %}{% block inhoud %}<h1>Stembescheiden</h1>
+{% if not module %}<p class="klein">De module staat uit. Bestaande gegevens blijven bewaard.</p>{% endif %}
+{% if b %}<div class="kaart"><h2>Totalen</h2>
+<table><tr><th>Verkiezing</th><th>Soort</th><th>Totaal</th><th>Stembureaus</th></tr>
+{% for t in b.totalen %}<tr><td>{{ t.verkiezing }}</td><td>{{ t.soort }}</td><td><b>{{ t.totaal }}</b></td><td>{{ t.stembureaus }}</td></tr>{% endfor %}</table>
+{% if b.per_route %}<h3>Per route</h3><table><tr><th>Route</th>{% for k in b.kolommen %}<th>{{ k.soort }}{% if b.kolommen|map(attribute='verkiezing')|unique|list|length > 1 %}<br><span class="klein">{{ k.verkiezing }}</span>{% endif %}</th>{% endfor %}</tr>
+{% for x in b.per_route %}<tr><td>Route {{ x.route }}</td>{% for w in x.waarden %}<td>{{ w }}</td>{% endfor %}</tr>{% endfor %}</table>{% endif %}</div>
+{% else %}<div class="kaart"><p class="klein">Er zijn nog geen aantallen ingevuld.</p></div>{% endif %}
+<div class="kaart"><h2>Afgeronde opdrachten</h2>
+<p class="klein">{{ aantal_klaar }} afgerond{% if b %}, {{ b.klaar_zonder }} zonder aantallen{% endif %}.
+{% if zonder %}<a href="{{ url_for('stembescheiden_overzicht') }}">Toon alle</a>{% else %}<a href="{{ url_for('stembescheiden_overzicht', zonder=1) }}">Toon alleen zonder aantallen</a>{% endif %}</p>
+<table><tr><th>Stembureau</th><th>Route</th><th>Klaar</th><th>Aantallen</th><th></th></tr>
+{% for x in rijen %}<tr><td>{{ x.nummer or '?' }} – {{ x.naam }}</td><td>{{ x.route_nummer or '–' }}</td><td>{{ (x.klaar or '')[11:16] }}</td>
+<td>{{ samenvat(x.bescheiden) or '–' }}</td><td><a href="{{ url_for('bericht_bescheiden', bid=x.bericht_id) }}">{{ 'Wijzigen' if x.bescheiden else 'Invullen' }}</a></td></tr>
+{% else %}<tr><td colspan="5">Geen opdrachten.</td></tr>{% endfor %}</table></div>
+{% if gebruiker.rol == 'beheerder' %}<p><a class="knop grijs" href="{{ url_for('beheer_bescheiden') }}">Instellingen</a></p>{% endif %}{% endblock %}

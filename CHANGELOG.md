@@ -4,7 +4,7 @@ Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a 
 
 ## [Niet uitgebracht]
 ### Toegevoegd
-- Optionele module Stembescheiden (Beheer → Stembescheiden, standaard uit): eigen soorten (transportbox, stembus, tas, krat, enz.) en verkiezingen van de dag; de chauffeur geeft bij Klaar per verkiezing aan wat hij meeneemt (invullen verplicht of niet); coördinator en beheerder kunnen aantallen aanvullen en corrigeren
+- Optionele module Stembescheiden (Beheer → Stembescheiden, standaard uit): eigen soorten (transportbox, stembus, tas, krat, enz.) en verkiezingen van de dag; de chauffeur geeft bij Klaar per verkiezing aan wat hij meeneemt (invullen verplicht of niet); coördinator en beheerder kunnen aantallen aanvullen en corrigeren (overzichtspagina Stembescheiden met totalen per verkiezing, soort en route); de totalen staan ook in de rapportage, de Excel-download en het vastgelegde archief
 
 ## [1.0.1] – 2026-11-27
 ### Gewijzigd

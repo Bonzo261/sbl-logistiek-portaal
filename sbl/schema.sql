@@ -60,3 +60,8 @@ CREATE TABLE IF NOT EXISTS bescheiden_aantal (
   aantal INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (bericht_id, verkiezing_id, soort_id)
 );
+CREATE TABLE IF NOT EXISTS verkiezing_bescheiden (
+  id INTEGER PRIMARY KEY, verkiezing_id INTEGER NOT NULL REFERENCES verkiezing(id) ON DELETE CASCADE,
+  regel_id INTEGER NOT NULL, verkiezing_naam TEXT NOT NULL, soort_naam TEXT NOT NULL, categorie TEXT NOT NULL DEFAULT 'overig',
+  volgorde TEXT NOT NULL DEFAULT '', aantal INTEGER NOT NULL DEFAULT 0
+);

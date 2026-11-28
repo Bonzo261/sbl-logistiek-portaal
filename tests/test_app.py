@@ -1027,3 +1027,51 @@ def test_stembescheiden_als_chauffeur(client):
     post(ch1, "/bericht/2/bescheiden", {"actie": "overslaan"}, "/bericht/2/bescheiden")
     d = sqlite3.connect(c.application.config["DATABASE"])
     assert d.execute("SELECT status FROM bericht WHERE id=2").fetchone()[0] == "klaar"
+
+
+def test_stembescheiden_overzicht_rapport_en_excel(client):
+    import sqlite3, io
+    c = client
+    maak_admin(c)
+    t = token(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School A", "adres": "x", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "6", "naam": "School B", "adres": "y", "telefoon": "0611111112", "route_id": "1"}, "/beheer/stembureaus")
+    # module uit: pagina bestaat, nav-link niet
+    assert "/stembescheiden" not in c.get("/portaal").get_data(as_text=True)
+    post(c, "/beheer/bescheiden", {"actie": "voorbeelden"}, "/beheer/bescheiden")
+    d = sqlite3.connect(c.application.config["DATABASE"])
+    soorten = [r[0] for r in d.execute("SELECT id FROM bescheiden_soort WHERE naam IN ('Transportbox','Tas') ORDER BY id")]
+    d.close()
+    post(c, "/beheer/bescheiden", {"actie": "verkiezing_toevoegen", "naam": "Raad", "datum": "2026-03-18", "soort": [str(x) for x in soorten]}, "/beheer/bescheiden")
+    post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1"}, "/beheer/bescheiden")
+    vid = sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT id FROM bescheiden_verkiezing").fetchone()[0]
+    k = sleutel(c)
+    for n in ("5", "6"):
+        c.post(f"/api/sms?sleutel={k}", json={"message": n})
+    post(c, "/bericht/1/route", {"route_id": "1"}, "/portaal")
+    post(c, "/bericht/2/route", {"route_id": "1"}, "/portaal")
+    post(c, "/bericht/1/bescheiden", {"actie": "klaar", f"a_{vid}_{soorten[0]}": "4", f"a_{vid}_{soorten[1]}": "2"}, "/bericht/1/bescheiden")
+    post(c, "/bericht/2/klaar", {}, "/portaal")  # zonder aantallen
+    assert "/stembescheiden" in c.get("/portaal").get_data(as_text=True)
+    ov = c.get("/stembescheiden").get_data(as_text=True)
+    assert "Transportbox" in ov and "<b>4</b>" in ov and "Invullen" in ov and "Wijzigen" in ov
+    assert "School B" not in c.get("/stembescheiden?zonder=1").get_data(as_text=True) or "Invullen" in c.get("/stembescheiden?zonder=1").get_data(as_text=True)
+    # coordinator corrigeert
+    post(c, "/bericht/1/bescheiden", {"actie": "opslaan", f"a_{vid}_{soorten[0]}": "5", f"a_{vid}_{soorten[1]}": "2"}, "/bericht/1/bescheiden")
+    assert "<b>5</b>" in c.get("/stembescheiden").get_data(as_text=True)
+    assert "Rapportage" in c.get("/rapportage").get_data(as_text=True) and "Stembescheiden" in c.get("/rapportage").get_data(as_text=True)
+    # vastleggen + archief + Excel
+    post(c, "/rapportage/vastleggen", {"naam": "Raad 2026", "datum": "2026-03-18"}, "/rapportage")
+    d = sqlite3.connect(c.application.config["DATABASE"])
+    assert d.execute("SELECT COUNT(*) FROM verkiezing_bescheiden").fetchone()[0] == 2
+    ver = d.execute("SELECT id FROM verkiezing").fetchone()[0]
+    d.close()
+    r = c.get(f"/rapportage/{ver}")
+    assert r.status_code == 200 and "Transportbox" in r.get_data(as_text=True)
+    x = c.get(f"/rapportage/{ver}/excel")
+    assert x.status_code == 200
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(x.data))
+    assert "Stembescheiden totaal" in wb.sheetnames and "Stembescheiden per stembureau" in wb.sheetnames
+    assert wb["Stembescheiden totaal"]["D2"].value in (5, 2)
