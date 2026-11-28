@@ -47,12 +47,12 @@ Zet `SBL_PROXY=1` alleen aan als de app niet rechtstreeks van buiten bereikbaar 
 1. Open het webadres. Je komt op de pagina om het eerste **beheerdersaccount** aan te maken (wachtwoord minimaal 10 tekens).
 2. Stel **tweestapsverificatie** in met een authenticator-app en bewaar de 8 herstelcodes op een veilige plek.
 3. Ga naar **Beheer** en stel het **aantal routes** in.
-4. Importeer de **stembureaus** (*Beheer → Stembureaus → Importeren*). Sleep het bestand in het scherm; je ziet een voorbeeld voordat er iets wordt opgeslagen.
+4. Importeer de **stembureaus** (*Beheer → Stembureaus → Importeren uit een bestand*). Sleep het bestand in het scherm; je ziet een voorbeeld voordat er iets wordt opgeslagen.
 5. Maak de **chauffeursaccounts** aan (*Beheer → Gebruikers*, bulk): één account per route met een tijdelijk wachtwoord. Download de lijst als Excel om per persoon uit te delen.
 6. Maak accounts aan voor de **coördinatoren**.
 
 ## 5. De sms-gateway koppelen
-Onder *Beheer → Sms-ontvangst en bewaking* staan twee adressen met een geheime sleutel.
+Onder *Beheer → Koppelingen → Sms-ontvangst en bewaking* staan twee adressen met een geheime sleutel.
 - **Sms-webhook** (POST): `https://jouw-domein/api/sms?sleutel=…`. De tekst mag in het veld `message`, `text`, `body`, `tekst` of `content` staan, als formulier of JSON. Alleen het stembureaunummer is nodig.
 - **Heartbeat** (GET of POST): `https://jouw-domein/api/heartbeat?sleutel=…`. Laat de forwarder dit elke minuut aanroepen.
 
@@ -65,10 +65,10 @@ Tips voor de gateway-telefoon:
 - Vul een meldings-URL in (bijvoorbeeld een geheime [ntfy](https://ntfy.sh)-topic) om bij een storing een pushbericht te krijgen.
 
 ## 6. Eventueel: e-mail
-Onder *Beheer → E-mail* stel je een SMTP-server in zodat gebruikers hun wachtwoord per e-mail kunnen herstellen. Vul het webadres van de site in; dat komt in de herstellink. Gebruik *Opslaan en testmail* om te controleren.
+Onder *Beheer → Koppelingen → E-mail* stel je een SMTP-server in zodat gebruikers hun wachtwoord per e-mail kunnen herstellen. Vul het webadres van de site in; dat komt in de herstellink. Gebruik *Opslaan en testmail* om te controleren.
 
 ## 7. Back-ups
-De app maakt elke nacht vanaf 03:00 een back-up in `/data/backups`. Die staat op dezelfde server en beschermt dus niet bij verlies van de server. Download daarom regelmatig een back-up (*Beheer → Back-up*) en bewaar die elders. Een back-up bevat wachtwoord-hashes en 2FA-sleutels: bewaar hem veilig.
+De app maakt elke nacht vanaf 03:00 een back-up in `/data/backups`. Die staat op dezelfde server en beschermt dus niet bij verlies van de server. Download daarom regelmatig een back-up (*Beheer → Back-up en opruimen*) en bewaar die elders. Een back-up bevat wachtwoord-hashes en 2FA-sleutels: bewaar hem veilig.
 
 ## 8. Bijwerken
 Haal de nieuwste image op en maak de container opnieuw aan. Het volume blijft behouden. Lees eerst `CHANGELOG.md`. Maak vooraf een back-up.

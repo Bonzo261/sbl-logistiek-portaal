@@ -31,13 +31,13 @@ def maak_admin(c):
 
 
 def sleutel(c):
-    return re.search(r"sleutel=([\w-]+)", c.get("/beheer").get_data(as_text=True)).group(1)
+    return re.search(r"sleutel=([\w-]+)", c.get("/beheer/koppelingen").get_data(as_text=True)).group(1)
 
 
 def test_volledige_flow(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "3"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "3"}, "/beheer/koppelingen")
     r = post(c, "/beheer/import", {"bestand": (io.BytesIO(CSV.encode()), "x.csv")}, "/beheer/import",
              content_type="multipart/form-data")
     assert "2 stembureaus gevonden" in r.get_data(as_text=True)
@@ -60,14 +60,14 @@ def test_volledige_flow(client):
 def test_chauffeur_ziet_alleen_eigen_route(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
     post(c, "/beheer/gebruikers/nieuw",
          {"naam": "chauf1", "wachtwoord": "langwachtwoord2", "rol": "chauffeur", "route_id": "1"}, "/beheer/gebruikers")
-    post(c, "/logout", tokenurl="/beheer")
+    post(c, "/logout", tokenurl="/beheer/koppelingen")
     post(c, "/login", {"naam": "chauf1", "wachtwoord": "langwachtwoord2"})
     assert c.get("/route/1").status_code == 200
     assert c.get("/route/2").status_code == 403
-    assert c.get("/beheer").status_code == 403
+    assert c.get("/beheer/koppelingen").status_code == 403
     assert c.get("/portaal").status_code == 403
 
 
@@ -95,7 +95,7 @@ def test_import_formaten():
 
 def test_login_geblokkeerd_na_tien_pogingen(client):
     maak_admin(client)
-    post(client, "/logout", tokenurl="/beheer")
+    post(client, "/logout", tokenurl="/beheer/koppelingen")
     for _ in range(10):
         post(client, "/login", {"naam": "admin", "wachtwoord": "fout"})
     r = post(client, "/login", {"naam": "admin", "wachtwoord": "langwachtwoord1"})
@@ -164,12 +164,12 @@ def test_wachtwoord_wijzigen_en_reset(client):
     post(c, "/account/wachtwoord", {"huidig": "langwachtwoord1", "nieuw": "nieuwwachtwoord1", "nieuw2": "nieuwwachtwoord1"}, "/account")
     post(c, "/logout", tokenurl="/account")
     post(c, "/login", {"naam": "admin", "wachtwoord": "nieuwwachtwoord1"})
-    assert c.get("/beheer").status_code == 200
+    assert c.get("/beheer/koppelingen").status_code == 200
     # beheerder reset wachtwoord van een andere gebruiker
     post(c, "/beheer/gebruikers/nieuw", {"naam": "co", "wachtwoord": "coordinator123", "rol": "coordinator"}, "/beheer/gebruikers")
     uid = re.findall(r"/beheer/gebruikers/(\d+)/wachtwoord", c.get("/beheer/gebruikers").get_data(as_text=True))[-1]
     post(c, f"/beheer/gebruikers/{uid}/wachtwoord", {"nieuw": "weergewijzigd99"}, "/beheer/gebruikers")
-    post(c, "/logout", tokenurl="/beheer")
+    post(c, "/logout", tokenurl="/beheer/koppelingen")
     r = post(c, "/login", {"naam": "co", "wachtwoord": "weergewijzigd99"})
     assert r.status_code == 302
 
@@ -177,7 +177,7 @@ def test_wachtwoord_wijzigen_en_reset(client):
 def test_backup_en_herstel(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "7", "naam": "Test", "adres": "x", "telefoon": "0611111111", "route_id": ""}, "/beheer/stembureaus")
     bk = post(c, "/beheer/backup/download", tokenurl="/beheer/backup")
     assert bk.status_code == 200 and bk.data[:15] == b"SQLite format 3"
@@ -221,7 +221,7 @@ def test_herstelcode_werkt_een_keer(tmp_path):
 def test_bulk_accounts_en_verplichte_wijziging(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "3"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "3"}, "/beheer/koppelingen")
     r = post(c, "/beheer/gebruikers/bulk", {"voorvoegsel": "route", "route_id": ["1", "2", "3"]}, "/beheer/gebruikers/bulk")
     html = r.get_data(as_text=True)
     assert "3 accounts aangemaakt" in html
@@ -231,7 +231,7 @@ def test_bulk_accounts_en_verplichte_wijziging(client):
     # opnieuw: bestaande worden overgeslagen
     r2 = post(c, "/beheer/gebruikers/bulk", {"voorvoegsel": "route", "route_id": ["1"]}, "/beheer/gebruikers/bulk")
     assert "0 accounts aangemaakt" in r2.get_data(as_text=True)
-    post(c, "/logout", tokenurl="/beheer")
+    post(c, "/logout", tokenurl="/beheer/koppelingen")
     naam, tijdelijk = rijen[1]
     post(c, "/login", {"naam": naam, "wachtwoord": tijdelijk})
     # alles wordt omgeleid naar wachtwoord kiezen
@@ -250,7 +250,7 @@ def test_bulk_accounts_en_verplichte_wijziging(client):
 def test_selectie_acties(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "3"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "3"}, "/beheer/koppelingen")
     post(c, "/beheer/gebruikers/bulk", {"voorvoegsel": "route", "route_id": ["1", "2", "3"]}, "/beheer/gebruikers/bulk")
     html = c.get("/beheer/gebruikers").get_data(as_text=True)
     ids = re.findall(r'class="sel" name="uid" value="(\d+)"', html)
@@ -287,7 +287,7 @@ def test_wachtwoorden_excel(client):
     from openpyxl import load_workbook
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
     r = post(c, "/beheer/gebruikers/bulk", {"voorvoegsel": "route", "route_id": ["1", "2"]}, "/beheer/gebruikers/bulk")
     pagina = r.get_data(as_text=True)
     data = _html.unescape(re.search(r'name="data" value="([^"]*)"', pagina).group(1))
@@ -362,12 +362,12 @@ MAILFORM = {"host": "mail.test", "poort": "587", "beveiliging": "starttls", "geb
 def test_wachtwoord_vergeten_flow(client, monkeypatch):
     c = client
     mail_setup(c, monkeypatch)
-    post(c, "/logout", tokenurl="/beheer")
+    post(c, "/logout", tokenurl="/beheer/koppelingen")
     assert c.get("/wachtwoord-vergeten").status_code == 404  # nog geen mail ingesteld
     assert "vergeten" not in c.get("/login").get_data(as_text=True)
     post(c, "/login", {"naam": "admin", "wachtwoord": "langwachtwoord1"})
-    post(c, "/beheer/mail", MAILFORM, "/beheer")
-    post(c, "/logout", tokenurl="/beheer")
+    post(c, "/beheer/mail", MAILFORM, "/beheer/koppelingen")
+    post(c, "/logout", tokenurl="/beheer/koppelingen")
     assert "Wachtwoord vergeten?" in c.get("/login").get_data(as_text=True)
     # onbekend adres: zelfde antwoord, geen mail
     r = post(c, "/wachtwoord-vergeten", {"email": "niemand@voorbeeld.nl"}, "/wachtwoord-vergeten")
@@ -381,15 +381,15 @@ def test_wachtwoord_vergeten_flow(client, monkeypatch):
     post(c, link, {"nieuw": "herstelwachtwoord1", "nieuw2": "herstelwachtwoord1"}, link)
     assert c.get(link).status_code == 410  # token is één keer bruikbaar
     post(c, "/login", {"naam": "admin", "wachtwoord": "herstelwachtwoord1"})
-    assert c.get("/beheer").status_code == 200
+    assert c.get("/beheer/koppelingen").status_code == 200
 
 
 def test_herstel_token_verloopt_en_ratelimit(client, monkeypatch):
     import sqlite3
     c = client
     mail_setup(c, monkeypatch)
-    post(c, "/beheer/mail", MAILFORM, "/beheer")
-    post(c, "/logout", tokenurl="/beheer")
+    post(c, "/beheer/mail", MAILFORM, "/beheer/koppelingen")
+    post(c, "/logout", tokenurl="/beheer/koppelingen")
     post(c, "/wachtwoord-vergeten", {"email": "admin@voorbeeld.nl"}, "/wachtwoord-vergeten")
     link = re.search(r"(/wachtwoord-herstel/[\w-]+)", NepSMTP.verzonden[0].get_content()).group(1)
     with sqlite3.connect(c.application.config["DATABASE"]) as d:
@@ -403,16 +403,16 @@ def test_herstel_token_verloopt_en_ratelimit(client, monkeypatch):
 def test_testmail_en_fouten(client, monkeypatch):
     c = client
     mail_setup(c, monkeypatch)
-    r = post(c, "/beheer/mail", dict(MAILFORM, testmail="1"), "/beheer", follow_redirects=True)
+    r = post(c, "/beheer/mail", dict(MAILFORM, testmail="1"), "/beheer/koppelingen", follow_redirects=True)
     assert "Testmail verstuurd naar admin@voorbeeld.nl" in r.get_data(as_text=True)
     NepSMTP.fout = True
-    r = post(c, "/beheer/mail", dict(MAILFORM, testmail="1"), "/beheer", follow_redirects=True)
+    r = post(c, "/beheer/mail", dict(MAILFORM, testmail="1"), "/beheer/koppelingen", follow_redirects=True)
     assert "controleer gebruiker en wachtwoord" in r.get_data(as_text=True)
-    r = post(c, "/beheer/mail", dict(MAILFORM, poort="99999"), "/beheer", follow_redirects=True)
+    r = post(c, "/beheer/mail", dict(MAILFORM, poort="99999"), "/beheer/koppelingen", follow_redirects=True)
     assert "Controleer de mailinstellingen" in r.get_data(as_text=True)
     # wachtwoord blijft behouden als het veld leeg is
-    post(c, "/beheer/mail", dict(MAILFORM, wachtwoord=""), "/beheer")
-    assert "ingesteld – leeg laten" in c.get("/beheer").get_data(as_text=True)
+    post(c, "/beheer/mail", dict(MAILFORM, wachtwoord=""), "/beheer/koppelingen")
+    assert "ingesteld – leeg laten" in c.get("/beheer/koppelingen").get_data(as_text=True)
 
 
 def test_automatische_backup_bewaren_en_herstellen(client):
@@ -421,7 +421,7 @@ def test_automatische_backup_bewaren_en_herstellen(client):
     c = client
     maak_admin(c)
     app = c.application
-    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "7", "naam": "Eerste", "adres": "x", "telefoon": "061", "route_id": ""}, "/beheer/stembureaus")
     naam = app.auto_backup(forceer=True)
     assert naam and re.fullmatch(r"sbl-auto-\d{8}-\d{6}\.db", naam)
@@ -443,7 +443,7 @@ def test_automatische_backup_bewaren_en_herstellen(client):
     nieuwste = [n for n in over if not n.startswith("sbl-auto-2020")][-1]
     # alleen een back-up waar 'Tweede' nog niet in zit: de eerste
     post(c, "/beheer/backup/herstel", {"opgeslagen": naam, "bevestig": "HERSTEL"}, "/beheer/backup")
-    assert c.get("/beheer").status_code == 302  # alle sessies vervallen
+    assert c.get("/beheer/koppelingen").status_code == 302  # alle sessies vervallen
     post(c, "/login", {"naam": "admin", "wachtwoord": "langwachtwoord1"})
     pagina = c.get("/beheer/stembureaus").get_data(as_text=True)
     assert "Eerste" in pagina and "Tweede" not in pagina
@@ -463,17 +463,17 @@ def test_sessies_vervallen_bij_wachtwoordwijziging(client):
     maak_admin(c1)
     c2 = c1.application.test_client()
     post(c2, "/login", {"naam": "admin", "wachtwoord": "langwachtwoord1"})
-    assert c2.get("/beheer").status_code == 200
+    assert c2.get("/beheer/koppelingen").status_code == 200
     # wachtwoord wijzigen op apparaat 1: apparaat 1 blijft ingelogd, apparaat 2 niet
     post(c1, "/account/wachtwoord", {"huidig": "langwachtwoord1", "nieuw": "nieuwwachtwoord99", "nieuw2": "nieuwwachtwoord99"}, "/account")
-    assert c1.get("/beheer").status_code == 200
-    assert c2.get("/beheer").status_code == 302
+    assert c1.get("/beheer/koppelingen").status_code == 200
+    assert c2.get("/beheer/koppelingen").status_code == 302
     # 'uitloggen op andere apparaten'
     c3 = c1.application.test_client()
     post(c3, "/login", {"naam": "admin", "wachtwoord": "nieuwwachtwoord99"})
-    assert c3.get("/beheer").status_code == 200
+    assert c3.get("/beheer/koppelingen").status_code == 200
     post(c1, "/account/uitloggen-elders", tokenurl="/account")
-    assert c1.get("/beheer").status_code == 200 and c3.get("/beheer").status_code == 302
+    assert c1.get("/beheer/koppelingen").status_code == 200 and c3.get("/beheer/koppelingen").status_code == 302
 
 
 def test_sessie_vervalt_bij_reset_door_beheerder(client):
@@ -491,7 +491,7 @@ def test_sessie_vervalt_bij_reset_door_beheerder(client):
 def test_overzichtsscherm(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School A", "adres": "Geheimstraat 1", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
     k = sleutel(c)
     c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
@@ -505,13 +505,13 @@ def test_overzichtsscherm(client):
     assert anon.get("/scherm/data.json").status_code == 403
     assert anon.get("/scherm").status_code == 302
     # met geheime sleutel: toegang, maar zonder adres en telefoon
-    post(c, "/beheer/scherm", {"actie": "nieuw", "drempel": "10"}, "/beheer")
-    sl = re.search(r"scherm\?sleutel=([\w-]+)", c.get("/beheer").get_data(as_text=True)).group(1)
+    post(c, "/beheer/scherm", {"actie": "nieuw", "drempel": "10"}, "/beheer/koppelingen")
+    sl = re.search(r"scherm\?sleutel=([\w-]+)", c.get("/beheer/koppelingen").get_data(as_text=True)).group(1)
     r = anon.get(f"/scherm/data.json?sleutel={sl}")
     assert r.status_code == 200 and "Geheimstraat" not in r.get_data(as_text=True) and "0611111111" not in r.get_data(as_text=True)
     assert anon.get("/scherm/data.json?sleutel=fout").status_code == 403
     assert anon.get(f"/scherm?sleutel={sl}").status_code == 200
-    post(c, "/beheer/scherm", {"actie": "uit"}, "/beheer")
+    post(c, "/beheer/scherm", {"actie": "uit"}, "/beheer/koppelingen")
     assert anon.get(f"/scherm/data.json?sleutel={sl}").status_code == 403
     # chauffeurs hebben geen toegang
     post(c, "/beheer/gebruikers/nieuw", {"naam": "ch", "wachtwoord": "chauffeur1234", "rol": "chauffeur", "route_id": "1"}, "/beheer/gebruikers")
@@ -523,7 +523,7 @@ def test_overzichtsscherm(client):
 def test_acceptatie_door_chauffeur_en_verplaatsen(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School A", "adres": "Dorpsstraat 1", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
     post(c, "/beheer/gebruikers/bulk", {"voorvoegsel": "r", "route_id": ["1", "2"]}, "/beheer/gebruikers/bulk")
     # zet tijdelijke wachtwoorden om naar bruikbare accounts via admin-reset
@@ -546,7 +546,7 @@ def test_acceptatie_door_chauffeur_en_verplaatsen(client):
     post(c, "/bericht/1/klaar", tokenurl="/portaal")
 
     # aan: eerst toegewezen
-    post(c, "/beheer/werkwijze", {"accepteren_verplicht": "1"}, "/beheer")
+    post(c, "/beheer/werkwijze", {"accepteren_verplicht": "1"}, "/beheer/koppelingen")
     c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
     post(c, "/bericht/2/route", {"route_id": "1"}, "/portaal")
     pagina = ch1.get("/route/1").get_data(as_text=True)
@@ -572,7 +572,7 @@ def test_acceptatie_door_chauffeur_en_verplaatsen(client):
     # uitzetten: wachtende opdrachten gaan direct onderweg
     c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
     post(c, "/bericht/3/route", {"route_id": "1"}, "/portaal")
-    post(c, "/beheer/werkwijze", {}, "/beheer")
+    post(c, "/beheer/werkwijze", {}, "/beheer/koppelingen")
     assert "Bel voorzitter" in ch1.get("/route/1").get_data(as_text=True)
 
 
@@ -580,9 +580,9 @@ def test_waarschuwing_niet_geaccepteerd(client):
     import sqlite3
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "A", "adres": "x", "telefoon": "061", "route_id": "1"}, "/beheer/stembureaus")
-    post(c, "/beheer/werkwijze", {"accepteren_verplicht": "1", "accepteer_drempel": "5"}, "/beheer")
+    post(c, "/beheer/werkwijze", {"accepteren_verplicht": "1", "accepteer_drempel": "5"}, "/beheer/koppelingen")
     c.post(f"/api/sms?sleutel={sleutel(c)}", json={"message": "5"})
     post(c, "/bericht/1/route", {"route_id": "1"}, "/portaal")
     assert "Nog niet geaccepteerd" not in c.get("/portaal").get_data(as_text=True)
@@ -606,7 +606,7 @@ def test_waarschuwing_niet_geaccepteerd(client):
 def test_portaal_status_en_geluidinstelling(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "A", "adres": "x", "telefoon": "061", "route_id": "1"}, "/beheer/stembureaus")
     s0 = c.get("/portaal/status.json").get_json()
     assert s0["geluid"] is True and s0["nieuwste"] == 0  # standaard aan
@@ -618,10 +618,10 @@ def test_portaal_status_en_geluidinstelling(client):
     assert s2["handtekening"] != s1["handtekening"] and s2["nieuwste"] == 1  # wijziging, maar geen nieuw bericht
     assert c.get("/portaal/status.json").get_json()["handtekening"] == s2["handtekening"]  # stabiel
     # uitschakelen in beheer
-    post(c, "/beheer/werkwijze", {"accepteer_drempel": "5"}, "/beheer")
+    post(c, "/beheer/werkwijze", {"accepteer_drempel": "5"}, "/beheer/koppelingen")
     assert c.get("/portaal/status.json").get_json()["geluid"] is False
     assert "geluidknop" in c.get("/portaal").get_data(as_text=True)  # knop blijft in pagina, JS verbergt hem
-    post(c, "/beheer/werkwijze", {"geluid_nieuw": "1"}, "/beheer")
+    post(c, "/beheer/werkwijze", {"geluid_nieuw": "1"}, "/beheer/koppelingen")
     assert c.get("/portaal/status.json").get_json()["geluid"] is True
     # alleen voor coördinator/beheerder
     assert c.application.test_client().get("/portaal/status.json").status_code == 302
@@ -630,7 +630,7 @@ def test_portaal_status_en_geluidinstelling(client):
 def test_chauffeur_melding_status_en_instelling(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School A", "adres": "x", "telefoon": "061", "route_id": "1"}, "/beheer/stembureaus")
     post(c, "/beheer/gebruikers/nieuw", {"naam": "ch1", "wachtwoord": "chauffeur1234", "rol": "chauffeur", "route_id": "1"}, "/beheer/gebruikers")
     ch = c.application.test_client()
@@ -645,7 +645,7 @@ def test_chauffeur_melding_status_en_instelling(client):
     assert s1["items"][0]["nr"] == 5 and s1["items"][0]["naam"] == "School A" and s1["handtekening"] != s0["handtekening"]
     assert 'id="geluidknop"' in ch.get("/route/1").get_data(as_text=True)  # knop in de header
     # beheerder zet de melding uit
-    post(c, "/beheer/werkwijze", {"geluid_nieuw": "1"}, "/beheer")
+    post(c, "/beheer/werkwijze", {"geluid_nieuw": "1"}, "/beheer/koppelingen")
     assert ch.get("/route/1/status.json").get_json()["melding"] is False
     # overzichtsscherm krijgt ook de gegevens voor het geluid
     d = c.get("/scherm/data.json").get_json()
@@ -657,14 +657,14 @@ def test_chauffeur_melding_status_en_instelling(client):
 def test_oude_route_krijgt_melding_bij_verplaatsen(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School A", "adres": "x", "telefoon": "061", "route_id": "1"}, "/beheer/stembureaus")
     post(c, "/beheer/gebruikers/nieuw", {"naam": "ch1", "wachtwoord": "chauffeur1234", "rol": "chauffeur", "route_id": "1"}, "/beheer/gebruikers")
     post(c, "/beheer/gebruikers/nieuw", {"naam": "ch2", "wachtwoord": "chauffeur5678", "rol": "chauffeur", "route_id": "2"}, "/beheer/gebruikers")
     ch1, ch2 = c.application.test_client(), c.application.test_client()
     post(ch1, "/login", {"naam": "ch1", "wachtwoord": "chauffeur1234"})
     post(ch2, "/login", {"naam": "ch2", "wachtwoord": "chauffeur5678"})
-    post(c, "/beheer/werkwijze", {"accepteren_verplicht": "1", "melding_chauffeur": "1", "geluid_nieuw": "1"}, "/beheer")
+    post(c, "/beheer/werkwijze", {"accepteren_verplicht": "1", "melding_chauffeur": "1", "geluid_nieuw": "1"}, "/beheer/koppelingen")
     c.post(f"/api/sms?sleutel={sleutel(c)}", json={"message": "5"})
     post(c, "/bericht/1/route", {"route_id": "1"}, "/portaal")
     assert ch1.get("/route/1/status.json").get_json()["meldingen"] == []  # eerste toewijzing: geen verplaatsmelding
@@ -718,10 +718,10 @@ def test_routes_pagina_stadia(client):
 
 def test_gateway_status_en_routes_nummers(client):
     maak_admin(client)
-    assert "nog geen heartbeat" in client.get("/beheer").get_data(as_text=True)
+    assert "nog geen heartbeat" in client.get("/beheer/koppelingen").get_data(as_text=True)
     sl = sleutel(client)
     client.get("/api/heartbeat?sleutel=" + sl)
-    assert "verbonden" in client.get("/beheer").get_data(as_text=True)
+    assert "verbonden" in client.get("/beheer/koppelingen").get_data(as_text=True)
     assert client.get("/routes").status_code == 200
 
 
@@ -978,7 +978,7 @@ def test_stembescheiden_module(client):
 def test_stembescheiden_als_chauffeur(client):
     c = client
     maak_admin(c)
-    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School A", "adres": "Dorpsstraat 1", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
     post(c, "/beheer/gebruikers/bulk", {"voorvoegsel": "r", "route_id": ["1", "2"]}, "/beheer/gebruikers/bulk")
     ids = re.findall(r'class="sel" name="uid" value="(\d+)"', c.get("/beheer/gebruikers").get_data(as_text=True))
@@ -1034,7 +1034,7 @@ def test_stembescheiden_overzicht_rapport_en_excel(client):
     c = client
     maak_admin(c)
     t = token(c)
-    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer")
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School A", "adres": "x", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "6", "naam": "School B", "adres": "y", "telefoon": "0611111112", "route_id": "1"}, "/beheer/stembureaus")
     # module uit: pagina bestaat, nav-link niet

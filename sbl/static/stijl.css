@@ -45,3 +45,8 @@ td,th{padding:.45rem .6rem;border-bottom:1px solid #edf1f8;text-align:left}tr:la
 .popup button{background:#fff;color:var(--marine);margin-left:auto;font-weight:700}
 .logo-groot{display:block;margin:1.5rem auto .5rem;max-width:300px;width:80%;height:auto}
 @media print{header,.ikoon{display:none}body{background:#fff}}
+
+.tabs{display:flex;flex-wrap:wrap;gap:.25rem;border-bottom:2px solid var(--marine,#0b2a5b);margin:0 0 1rem}
+.tabs a{padding:.5rem .8rem;text-decoration:none;color:var(--marine,#0b2a5b);border-radius:.4rem .4rem 0 0}
+.tabs a:hover{background:rgba(11,42,91,.08)}
+.tabs a.actief{background:var(--marine,#0b2a5b);color:#fff}

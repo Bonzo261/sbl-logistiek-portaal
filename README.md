@@ -17,14 +17,14 @@ Elke gemeente draait een eigen installatie (geen multi-tenant) op een eigen serv
 **Werkproces**
 - Sms-ontvangst via webhook (`/api/sms`); stembureau, adres, voorzitter en route-advies worden automatisch opgezocht
 - Portaal voor coördinator/beheerder: *Nieuw → Onderweg → Klaar*, route-advies accepteren of een andere route kiezen; ververst vanzelf en speelt optioneel een geluid bij een nieuw bericht (door de beheerder uit te zetten; browsers eisen dat de gebruiker het geluid eerst met een klik activeert)
-- Optioneel (*Beheer → Werkwijze*): de chauffeur moet een toegewezen stembureau eerst accepteren; zolang dat niet gebeurd is kan de coördinator het naar een andere route verplaatsen; een instelbare waarschuwing (oranje/rood) vlagt opdrachten die te lang niet geaccepteerd zijn
+- Optioneel (*Beheer → Chauffeurs*): de chauffeur moet een toegewezen stembureau eerst accepteren; zolang dat niet gebeurd is kan de coördinator het naar een andere route verplaatsen; een instelbare waarschuwing (oranje/rood) vlagt opdrachten die te lang niet geaccepteerd zijn
 - Routepagina per chauffeur met knoppen **Bel voorzitter** en **Navigeer**; ververst zichzelf en meldt een nieuwe opdracht met pop-up, geluid en trillen zolang de pagina open staat (geen pushmelding bij een vergrendelde telefoon)
 - Overzichtsscherm voor een grote monitor (`/scherm`): per route het aantal open opdrachten met kleur op wachttijd, wachtende berichten zonder route, klaar vandaag en storingsmelding; ververst zichzelf. Ingelogd, of zonder login via een geheime link die alleen nummers, namen en wachttijden toont
 
 **Beheer**
 - Aantal routes instellen; stembureaus handmatig beheren of importeren uit `.csv`, `.xlsx` of `.ods` (slepen-en-neerzetten, met voorbeeld vóór het opslaan)
 - Gebruikers beheren, ook in bulk: één chauffeursaccount per route (`route1`, `route2`, …) met een tijdelijk wachtwoord dat bij de eerste login gewijzigd moet worden; acties op een selectie gebruikers (nieuw tijdelijk wachtwoord, 2FA resetten, route wijzigen, verwijderen)
-- Back-up: automatisch elke nacht (vanaf 03:00) in de map `backups/` naast de database, met instelbaar aantal te bewaren back-ups; handmatig downloaden en herstellen (*Beheer → Back-up*)
+- Back-up: automatisch elke nacht (vanaf 03:00) in de map `backups/` naast de database, met instelbaar aantal te bewaren back-ups; handmatig downloaden en herstellen (*Beheer → Back-up en opruimen*)
 - Managementrapportage (*Rapportage*): doorlooptijden, welke stembureaus als eerste en laatste klaar waren, per route en per uur; per verkiezing vast te leggen (alleen cijfers) en te downloaden als Excel
 - Logboek van acties
 
@@ -65,7 +65,7 @@ Om te ontwikkelen: `flask --app wsgi run`.
   ProxyPass / http://127.0.0.1:8000/
   ProxyPassReverse / http://127.0.0.1:8000/
   ```
-- Bewaar de data in een volume (`/data`). De app maakt elke nacht een back-up in `/data/backups` (te wijzigen met `SBL_BACKUP_DIR`), maar die staat op dezelfde server: download of kopieer regelmatig een back-up naar een andere plek (*Beheer → Back-up*). Een back-up bevat wachtwoord-hashes en 2FA-sleutels: bewaar hem veilig.
+- Bewaar de data in een volume (`/data`). De app maakt elke nacht een back-up in `/data/backups` (te wijzigen met `SBL_BACKUP_DIR`), maar die staat op dezelfde server: download of kopieer regelmatig een back-up naar een andere plek (*Beheer → Back-up en opruimen*). Een back-up bevat wachtwoord-hashes en 2FA-sleutels: bewaar hem veilig.
 - Bijwerken: haal de nieuwste image op en maak de container opnieuw aan; het volume blijft behouden. Zie `CHANGELOG.md` voor wijzigingen.
 
 ### Instellingen (omgevingsvariabelen)
@@ -81,13 +81,13 @@ Om te ontwikkelen: `flask --app wsgi run`.
 | `SBL_BACKUP_DIR` | `<map van database>/backups` | Map voor automatische back-ups |
 
 ## E-mail (wachtwoord vergeten)
-Onder *Beheer → E-mail* stel je een SMTP-server in: server, poort, beveiliging (STARTTLS/SSL/geen), optioneel gebruiker en wachtwoord, afzenderadres en het webadres van de site (dat komt in de herstellink; het wordt bewust niet uit het verzoek afgeleid). Werkt met elke aanbieder: een postvak van je hosting, Microsoft 365, Google Workspace, een mailservice of de mailrelay van de gemeente. Met *Opslaan en testmail* controleer je de instellingen. Zonder mailinstellingen is er geen "wachtwoord vergeten"; de beheerder reset dan wachtwoorden. Het SMTP-wachtwoord staat in de database en dus in back-ups; wie dat liever niet wil, gebruikt de omgevingsvariabelen `SBL_SMTP_HOST`, `SBL_SMTP_POORT`, `SBL_SMTP_BEVEILIGING`, `SBL_SMTP_GEBRUIKER`, `SBL_SMTP_WACHTWOORD`, `SBL_SMTP_VAN` en `SBL_PUBLIEKE_URL` (die gaan voor op de instellingen in het scherm).
+Onder *Beheer → Koppelingen → E-mail* stel je een SMTP-server in: server, poort, beveiliging (STARTTLS/SSL/geen), optioneel gebruiker en wachtwoord, afzenderadres en het webadres van de site (dat komt in de herstellink; het wordt bewust niet uit het verzoek afgeleid). Werkt met elke aanbieder: een postvak van je hosting, Microsoft 365, Google Workspace, een mailservice of de mailrelay van de gemeente. Met *Opslaan en testmail* controleer je de instellingen. Zonder mailinstellingen is er geen "wachtwoord vergeten"; de beheerder reset dan wachtwoorden. Het SMTP-wachtwoord staat in de database en dus in back-ups; wie dat liever niet wil, gebruikt de omgevingsvariabelen `SBL_SMTP_HOST`, `SBL_SMTP_POORT`, `SBL_SMTP_BEVEILIGING`, `SBL_SMTP_GEBRUIKER`, `SBL_SMTP_WACHTWOORD`, `SBL_SMTP_VAN` en `SBL_PUBLIEKE_URL` (die gaan voor op de instellingen in het scherm).
 
 ## Sms-forwarder koppelen
 Stel in de forwarder een **POST**-webhook in naar de URL onder *Beheer* (`/api/sms?sleutel=…`). De tekst mag in het veld `message`, `text`, `body`, `tekst` of `content` staan, als formulier of JSON; alleen het stembureaunummer is nodig. Voor de bewaking: laat de forwarder regelmatig (GET of POST) `/api/heartbeat?sleutel=…` aanroepen. Na de ingestelde tijd zonder ping (standaard 600 seconden) volgt een storingsmelding. Vul een meldings-URL in (bijv. een geheime ntfy-topic) voor een push naar de telefoon. De sleutel kun je onder *Beheer* vernieuwen.
 
 ## API voor een softwareleverancier
-Naast de sms-webhook is er een aparte koppeling met een eigen sleutel (*Beheer → Koppeling voor een softwareleverancier*). Standaard staat die uit; zonder sleutel wordt alles geweigerd. De sleutel kun je vernieuwen of intrekken zonder de sms-gateway aan te passen.
+Naast de sms-webhook is er een aparte koppeling met een eigen sleutel (*Beheer → Koppelingen → Koppeling voor een softwareleverancier*). Standaard staat die uit; zonder sleutel wordt alles geweigerd. De sleutel kun je vernieuwen of intrekken zonder de sms-gateway aan te passen.
 
 ```
 POST /api/v1/berichten
