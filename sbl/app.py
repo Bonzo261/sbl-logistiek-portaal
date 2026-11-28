@@ -176,7 +176,8 @@ def create_app(config=None):
     def sjabloon_context():
         gb = g.get("gebruiker")
         return {"gebruiker": gb, "nu_tijd": nu(app),
-                "storing": bool(gb and gb["rol"] != "chauffeur" and storing_nu(db()))}
+                "storing": bool(gb and gb["rol"] != "chauffeur" and storing_nu(db())),
+                "bescheiden_module": bool(gb and gb["rol"] != "chauffeur" and instelling("bescheiden_module", "0") == "1")}
 
     # ---------- helpers ----------
     def advies_route(bericht):
@@ -572,7 +573,8 @@ def create_app(config=None):
                                 LEFT JOIN route r ON r.id=b.route_id
                                 WHERE b.status='klaar' ORDER BY b.klaar_op DESC LIMIT 20""").fetchall()
         adviesnrs = {r["id"]: r["nummer"] for r in routes()}
-        return render_template("portaal.html", nieuw=nieuw, onderweg=onderweg, toegewezen=toegewezen, klaar=klaar,
+        besch = {k: samenvat(v) for k, v in bescheiden_per_bericht().items()} if instelling("bescheiden_module", "0") == "1" else {}
+        return render_template("portaal.html", besch=besch, nieuw=nieuw, onderweg=onderweg, toegewezen=toegewezen, klaar=klaar,
                                nieuwste=db().execute("SELECT COALESCE(MAX(id),0) m FROM bericht").fetchone()["m"],
                                geluid=instelling("geluid_nieuw", "1") == "1",
                                routes=routes(), adviesnrs=adviesnrs)
@@ -665,6 +667,17 @@ def create_app(config=None):
     def markeer_klaar(bid):
         db().execute("UPDATE bericht SET status='klaar', klaar_op=? WHERE id=? AND status='onderweg'", (nu(app), bid))
         audit(f"bericht {bid} klaar")
+
+    @app.get("/stembescheiden")
+    @rol_vereist("beheerder", "coordinator")
+    def stembescheiden_overzicht():
+        regels = huidige_regels()
+        r = rapport.maak_rapport([dict(x) for x in regels])
+        zonder = request.args.get("zonder") == "1"
+        klaar = [x for x in regels if x["status"] == "klaar"]
+        rijen = [x for x in reversed(klaar) if not (zonder and x["bescheiden"])]
+        return render_template("bescheiden_overzicht.html", b=r["bescheiden"], rijen=rijen, zonder=zonder, samenvat=samenvat,
+                               aantal_klaar=len(klaar), module=instelling("bescheiden_module", "0") == "1")
 
     @app.route("/bericht/<int:bid>/bescheiden", methods=["GET", "POST"])
     @rol_vereist("beheerder", "coordinator", "chauffeur")
@@ -1310,11 +1323,34 @@ def create_app(config=None):
         return redirect(url_for("beheer_backup_pagina"))
 
     # ---------- managementrapportage ----------
+    def bescheiden_per_bericht():
+        """{bericht_id: [ {verkiezing, soort, categorie, aantal, volgorde}, ... ]} voor alle ingevulde stembescheiden."""
+        uit = {}
+        for r in db().execute("""SELECT a.bericht_id, v.naam AS verkiezing, s.naam AS soort, s.categorie, a.aantal,
+                                        v.datum || printf('%06d', v.id) || printf('%06d', s.volgorde) AS volgorde
+                                 FROM bescheiden_aantal a JOIN bescheiden_verkiezing v ON v.id=a.verkiezing_id
+                                 JOIN bescheiden_soort s ON s.id=a.soort_id ORDER BY v.datum, v.id, s.volgorde, s.id"""):
+            uit.setdefault(r["bericht_id"], []).append(dict(r))
+        return uit
+
+    def samenvat(lijst):
+        """Korte tekst van ingevulde stembescheiden, bijvoorbeeld 'Raad: Transportbox 2, Tas 1 · Referendum: Transportbox 1'."""
+        per = {}
+        for x in lijst or []:
+            per.setdefault(x["verkiezing"], []).append(f"{x['soort']} {x['aantal']}")
+        if len(per) == 1:
+            return ", ".join(next(iter(per.values())))
+        return " · ".join(f"{v}: {', '.join(t)}" for v, t in per.items())
+
     def huidige_regels():
-        return [dict(r) for r in db().execute("""SELECT s.nummer AS nummer, COALESCE(s.naam,'') AS naam, r.nummer AS route_nummer,
+        besch = bescheiden_per_bericht()
+        regels = [dict(r) for r in db().execute("""SELECT b.id AS bericht_id, b.status AS status, s.nummer AS nummer, COALESCE(s.naam,'') AS naam, r.nummer AS route_nummer,
                        b.ontvangen, b.onderweg_op AS toegewezen, b.geaccepteerd_op AS geaccepteerd, b.klaar_op AS klaar
                        FROM bericht b LEFT JOIN stembureau s ON s.id=b.stembureau_id LEFT JOIN route r ON r.id=b.route_id
                        ORDER BY b.ontvangen, b.id""")]
+        for r in regels:
+            r["bescheiden"] = besch.get(r["bericht_id"], [])
+        return regels
 
     def storingen_sinds(tijd):
         if not tijd:
@@ -1329,9 +1365,13 @@ def create_app(config=None):
         cur = db().execute("INSERT INTO verkiezing (naam, datum, vastgelegd_op, storingen) VALUES (?,?,?,?)",
                            (naam[:80], datum, nu(app), storingen_sinds(eerste)))
         for r in regels:
-            db().execute("INSERT INTO verkiezing_regel (verkiezing_id, nummer, naam, route_nummer, ontvangen, toegewezen, geaccepteerd, klaar)"
-                         " VALUES (?,?,?,?,?,?,?,?)", (cur.lastrowid, r["nummer"], r["naam"], r["route_nummer"], r["ontvangen"],
-                                                       r["toegewezen"], r["geaccepteerd"], r["klaar"]))
+            rc = db().execute("INSERT INTO verkiezing_regel (verkiezing_id, nummer, naam, route_nummer, ontvangen, toegewezen, geaccepteerd, klaar)"
+                              " VALUES (?,?,?,?,?,?,?,?)", (cur.lastrowid, r["nummer"], r["naam"], r["route_nummer"], r["ontvangen"],
+                                                            r["toegewezen"], r["geaccepteerd"], r["klaar"]))
+            for x in r["bescheiden"]:
+                db().execute("INSERT INTO verkiezing_bescheiden (verkiezing_id, regel_id, verkiezing_naam, soort_naam, categorie, volgorde, aantal)"
+                             " VALUES (?,?,?,?,?,?,?)", (cur.lastrowid, rc.lastrowid, x["verkiezing"], x["soort"], x["categorie"],
+                                                         x["volgorde"], x["aantal"]))
         audit(f"rapportage vastgelegd: {naam[:80]} ({len(regels)} berichten)")
         return cur.lastrowid
 
@@ -1344,8 +1384,14 @@ def create_app(config=None):
         v = db().execute("SELECT * FROM verkiezing WHERE id=?", (vid,)).fetchone() if str(vid).isdigit() else None
         if not v:
             return None
-        regels = [dict(r) for r in db().execute("SELECT nummer, naam, route_nummer, ontvangen, toegewezen, geaccepteerd, klaar "
+        regels = [dict(r) for r in db().execute("SELECT id AS regel_id, nummer, naam, route_nummer, ontvangen, toegewezen, geaccepteerd, klaar "
                                                 "FROM verkiezing_regel WHERE verkiezing_id=? ORDER BY ontvangen, id", (v["id"],))]
+        besch = {}
+        for x in db().execute("SELECT regel_id, verkiezing_naam AS verkiezing, soort_naam AS soort, categorie, aantal, volgorde "
+                              "FROM verkiezing_bescheiden WHERE verkiezing_id=? ORDER BY id", (v["id"],)):
+            besch.setdefault(x["regel_id"], []).append(dict(x))
+        for r in regels:
+            r["bescheiden"] = besch.get(r["regel_id"], [])
         return f"{v['naam']} ({v['datum']})", rapport.maak_rapport(regels, v["storingen"])
 
     @app.get("/rapportage")
@@ -1438,6 +1484,14 @@ def create_app(config=None):
              [[x["route"], x["berichten"], x["klaar"], round(x["rit"]["gem"] / 60, 1) if x["rit"]["gem"] is not None else "",
                round(x["rit"]["max"] / 60, 1) if x["rit"]["max"] is not None else ""] for x in r["per_route"]], (8, 11, 8, 32, 15))
         blad("Per uur", ["Uur", "Ontvangen", "Klaar"], [[f"{u['uur']:02d}:00", u["ontvangen"], u["klaar"]] for u in r["per_uur"]], (9, 11, 8))
+        if r["bescheiden"]:
+            bs = r["bescheiden"]
+            blad("Stembescheiden totaal", ["Verkiezing", "Soort", "Categorie", "Totaal", "Stembureaus"],
+                 [[t["verkiezing"], t["soort"], t["categorie"], t["totaal"], t["stembureaus"]] for t in bs["totalen"]], (28, 28, 14, 10, 13))
+            blad("Stembescheiden per route", ["Route"] + [f"{k['verkiezing']} – {k['soort']}" for k in bs["kolommen"]],
+                 [[x["route"]] + x["waarden"] for x in bs["per_route"]], (8,) + (22,) * 9)
+            blad("Stembescheiden per stembureau", ["Nummer", "Naam", "Route", "Verkiezing", "Soort", "Aantal"],
+                 [[x["nummer"], x["naam"], x["route"], x["verkiezing"], x["soort"], x["aantal"]] for x in bs["regels"]], (10, 28, 8, 28, 28, 9))
         buf = io.BytesIO()
         wb.save(buf)
         buf.seek(0)

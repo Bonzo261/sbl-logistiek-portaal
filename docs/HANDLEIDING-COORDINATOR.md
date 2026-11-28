@@ -38,7 +38,7 @@ De pagina **Routes** toont per route wat er speelt: wacht op acceptatie, onderwe
 Staat de rijvolgorde aan (Beheer → Werkwijze), dan kun je op de routepagina de opdrachten onderweg met ▲ en ▼ eerder of later zetten. De chauffeur ziet de nieuwe volgorde meteen en kan zelf ook wisselen. Opdrachten die net zijn geaccepteerd komen onderaan.
 
 ## Stembescheiden
-Staat de module Stembescheiden aan (Beheer), dan geeft de chauffeur bij **Klaar** aan wat hij meeneemt. Jij kunt een opdracht ook afronden zonder aantallen. Aantallen aanvullen of corrigeren kan via `/bericht/<nummer>/bescheiden`; een knop voor in het portaal volgt later.
+Staat de module Stembescheiden aan (Beheer), dan geeft de chauffeur bij **Klaar** aan wat hij meeneemt. Jij kunt een opdracht ook afronden zonder aantallen. In het menu staat dan **Stembescheiden**: daar zie je de totalen per verkiezing en soort, de totalen per route en alle afgeronde opdrachten met hun aantallen. Met *Toon alleen zonder aantallen* zie je wat nog ontbreekt. Via **Invullen** of **Wijzigen** (ook in de lijst met afgeronde opdrachten op het portaal) vul je aantallen aan of corrigeer je ze. De totalen komen ook in de rapportage en in de Excel-download.
 
 ## Rapportage
 Onder **Rapportage** zie je het huidige rapport en de vastgelegde verkiezingen: aantallen, doorlooptijden, welke stembureaus als eerste en als laatste klaar waren, per route en per uur. Je kunt het als Excel downloaden. Vastleggen en verwijderen doet de beheerder.

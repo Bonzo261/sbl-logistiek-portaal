@@ -43,6 +43,41 @@ def _stat(waarden):
     return {"n": len(w), "gem": mean(w), "mediaan": median(w), "max": max(w), "min": min(w)}
 
 
+def _bescheiden(regels):
+    """Totalen van de stembescheiden (optionele module). Elke regel kan een lijst 'bescheiden' hebben met dicts:
+    verkiezing, soort, categorie, aantal, volgorde."""
+    sleutels, totaal, per_route, stations = [], {}, {}, {}
+    metinvoer = 0
+    for r in regels:
+        b = r.get("bescheiden") or []
+        if b:
+            metinvoer += 1
+        for x in b:
+            k = (x["verkiezing"], x.get("volgorde", 0), x["soort"], x.get("categorie", "overig"))
+            if k not in totaal:
+                sleutels.append(k)
+                totaal[k] = 0
+                stations[k] = set()
+            totaal[k] += x["aantal"]
+            if x["aantal"] > 0 and r.get("nummer") is not None:
+                stations[k].add(r["nummer"])
+            if r.get("route_nummer") is not None:
+                per_route.setdefault(r["route_nummer"], {})
+                per_route[r["route_nummer"]][k] = per_route[r["route_nummer"]].get(k, 0) + x["aantal"]
+    if not sleutels:
+        return None
+    rijen = [{"nummer": r.get("nummer"), "naam": r.get("naam") or "", "route": r.get("route_nummer"), "verkiezing": x["verkiezing"],
+              "soort": x["soort"], "aantal": x["aantal"]} for r in regels for x in (r.get("bescheiden") or [])]
+    sleutels.sort(key=lambda k: (str(k[1]), k[0]))
+    return {
+        "kolommen": [{"verkiezing": k[0], "soort": k[2], "categorie": k[3]} for k in sleutels],
+        "totalen": [{"verkiezing": k[0], "soort": k[2], "categorie": k[3], "totaal": totaal[k], "stembureaus": len(stations[k])} for k in sleutels],
+        "per_route": [{"route": n, "waarden": [v.get(k, 0) for k in sleutels]} for n, v in sorted(per_route.items())],
+        "met_invoer": metinvoer, "regels": rijen,
+        "klaar_zonder": sum(1 for r in regels if r.get("klaar") and not (r.get("bescheiden") or [])),
+    }
+
+
 def maak_rapport(regels, storingen=0):
     for r in regels:
         r["_wacht"] = _sec(r.get("ontvangen"), r.get("toegewezen"))
@@ -85,6 +120,7 @@ def maak_rapport(regels, storingen=0):
     while uren and uren[-1]["ontvangen"] == 0 and uren[-1]["klaar"] == 0:
         uren.pop()
 
+    bescheiden = _bescheiden(regels)
     ontvangen = sorted(r["ontvangen"] for r in regels if r.get("ontvangen"))
     klaar_tijden = sorted(r["klaar"] for r in klaar)
     return {
@@ -105,5 +141,5 @@ def maak_rapport(regels, storingen=0):
         "snelst": sorted([s for s in stembureaus if s["rit"] is not None], key=lambda s: s["rit"])[:10],
         "nog_open": sorted(open_, key=lambda s: s["nummer"]),
         "alle_stembureaus": sorted(stembureaus, key=lambda s: s["nummer"]),
-        "per_route": per_route, "per_uur": uren,
+        "per_route": per_route, "per_uur": uren, "bescheiden": bescheiden,
     }

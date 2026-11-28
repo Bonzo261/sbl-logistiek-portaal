@@ -20,6 +20,12 @@
 {% for s in rijen %}<tr><td>{{ s.nummer }} – {{ s.naam }}</td><td>{{ s.route or '–' }}</td><td>{{ tijd(s.klaar) or '–' }}</td><td>{{ duur(s.rit) }}</td></tr>{% endfor %}</table>{% else %}<p class="klein">Geen gegevens.</p>{% endif %}</div>{% endmacro %}
 {{ sblijst('Als eerste klaar', r.eerst_klaar) }}{{ sblijst('Als laatste klaar', r.laatst_klaar) }}{{ sblijst('Langste tijd bij een route', r.langzaamst) }}{{ sblijst('Kortste tijd bij een route', r.snelst) }}
 {% if r.nog_open %}<div class="kaart"><h2>Nog niet afgerond</h2><p>{% for s in r.nog_open %}{{ s.nummer }}{{ ', ' if not loop.last }}{% endfor %}</p></div>{% endif %}
+{% if r.bescheiden %}{% set bs = r.bescheiden %}<div class="kaart"><h2>Stembescheiden</h2>
+<table><tr><th>Verkiezing</th><th>Soort</th><th>Totaal</th><th>Stembureaus</th></tr>
+{% for t in bs.totalen %}<tr><td>{{ t.verkiezing }}</td><td>{{ t.soort }}</td><td><b>{{ t.totaal }}</b></td><td>{{ t.stembureaus }}</td></tr>{% endfor %}</table>
+{% if bs.per_route %}<h3>Per route</h3><table><tr><th>Route</th>{% for k in bs.kolommen %}<th>{{ k.soort }}{% if bs.kolommen|map(attribute='verkiezing')|unique|list|length > 1 %}<br><span class="klein">{{ k.verkiezing }}</span>{% endif %}</th>{% endfor %}</tr>
+{% for x in bs.per_route %}<tr><td>Route {{ x.route }}</td>{% for w in x.waarden %}<td>{{ w }}</td>{% endfor %}</tr>{% endfor %}</table>{% endif %}
+<p class="klein">{{ bs.met_invoer }} opdracht{{ 'en' if bs.met_invoer != 1 }} met ingevulde aantallen{% if bs.klaar_zonder %}; <b>{{ bs.klaar_zonder }}</b> afgerond zonder aantallen{% endif %}.</p></div>{% endif %}
 <div class="kaart"><h2>Per route</h2>{% if r.per_route %}<table><tr><th>Route</th><th>Berichten</th><th>Klaar</th><th>Gem. toegewezen tot klaar</th><th>Langste</th></tr>
 {% for x in r.per_route %}<tr><td>Route {{ x.route }}</td><td>{{ x.berichten }}</td><td>{{ x.klaar }}</td><td>{{ duur(x.rit.gem) }}</td><td>{{ duur(x.rit.max) }}</td></tr>{% endfor %}</table>{% else %}<p class="klein">Geen gegevens.</p>{% endif %}</div>
 {% set top = (r.per_uur|map(attribute='ontvangen')|list + r.per_uur|map(attribute='klaar')|list + [1])|max %}
