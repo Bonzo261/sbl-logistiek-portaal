@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+
+## [1.1.0] – 2026-11-28
 ### Toegevoegd
 - Beheer is opgedeeld in tabbladen: Stembureaus (met import), Gebruikers, Chauffeurs (routes, acceptatie, rijvolgorde, meldingen), Koppelingen (sms-gateway, API, scherm, e-mail), Back-up en opruimen, Stembescheiden en Logboek; menu: Portaal, Routes, Scherm, Stembescheiden, Rapportage
 - Controle op de centrale locatie (aparte optie binnen Stembescheiden): pagina Ontvangst met opgegeven en ontvangen aantallen per stembureau, snel bevestigen, afwijkingen met opmerking, totalen en Excel-download; nieuwe rol *ontvanger* die alleen deze pagina ziet
