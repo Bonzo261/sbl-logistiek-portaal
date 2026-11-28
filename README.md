@@ -116,8 +116,7 @@ Automatisch printen (kiosk), optionele Epson ePOS-printer, Postgres (alleen nodi
 
 Wensen:
 - Stembescheiden als optionele module (standaard uit, aan te zetten in Beheer):
-  - Gebouwd: module aan/uit, eigen soorten en verkiezingen in Beheer, invoer door de chauffeur bij Klaar (verplicht of niet). Nog open: overzicht en totalen voor de coördinator en het rapport.
-  - Controle op de centrale locatie: wat de chauffeur heeft ingevuld naast wat er daadwerkelijk wordt ontvangen, met afwijkingen.
+  - Gebouwd (1.1.0): module aan/uit, eigen soorten en verkiezingen in Beheer, invoer door de chauffeur bij Klaar (verplicht of niet), overzicht en correctie voor de coördinator, totalen in rapportage en Excel, en de controle op de centrale locatie (pagina Ontvangst, rol ontvanger). Nog open: ontvangstgegevens in het archief van een verkiezing.
   - Invoer voor het overdrachtsdocument (Model N 5) per verkiezing, op basis van de ontvangen stukken.
 - Pushmeldingen bij een vergrendelde telefoon (Web Push; op iOS alleen als de site op het beginscherm staat).
 
