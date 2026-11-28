@@ -80,6 +80,8 @@ Zo kan een gemeente die alleen de logistiek van de routes wil, de app ongewijzig
 4. Rapportage uitbreiden met de uitkomsten van de controle.
 
 ## Android-app voor chauffeurs (meldingen en locatie)
+**Besluit (28 november 2026):** geen eigen app. We proberen het eerst met de browser; zie *Pushmeldingen bij een vergrendelde telefoon* in de README. Onderstaande inschatting blijft staan voor als dat later niet genoeg blijkt.
+
 **Wens:** een Android-app waarmee chauffeurs inloggen, zodat meldingen beter aankomen. Met toegang tot de locatie zou je chauffeurs ook kunnen volgen.
 
 **Haalbaarheid: kan, maar het is zwaarder dan het lijkt, en voor de meldingen is geen app nodig.**
