@@ -66,6 +66,39 @@ De stembescheiden-onderdelen komen als **module die je in Beheer aan of uit zet*
 
 Zo kan een gemeente die alleen de logistiek van de routes wil, de app ongewijzigd blijven gebruiken, en kan een gemeente die ook de stembescheiden wil bijhouden de module aanzetten. De module wordt pas gebouwd als de vraag er daadwerkelijk komt; dit is vastgelegd om er bij het ontwerpen van de basis rekening mee te houden (bijvoorbeeld door de nieuwe tabellen los te houden van de bestaande).
 
+## Uitwerking: invoer door de chauffeur (stembescheiden)
+Besluiten van 28 november 2026. Dit is het ontwerp voor het eerste onderdeel van de optionele module; de controle op de centrale locatie en het overdrachtsdocument volgen later.
+
+**Uitgangspunten**
+- De module staat standaard uit en is in Beheer aan te zetten. Uit = niets verandert; aan = de chauffeur krijgt bij **Klaar** een extra stap.
+- Stemopneming verschilt per verkiezing of gemeente, dus welke soorten er zijn, is instelbaar en niet vast.
+- Alleen vastleggen: geen verwachte aantallen en geen afwijkingsmelding. De controle gebeurt later op de centrale locatie.
+
+**Beheer**
+- *Soorten stembescheiden*: een lijst die de beheerder zelf kan aanpassen. Standaard: stembussen/transportboxen, enveloppen met proces-verbaal, tassen, kratten.
+- *Verkiezingen van de dag*: de beheerder maakt één of meer verkiezingen aan (naam en datum) en kiest per verkiezing welke soorten daarbij horen (bijvoorbeeld bij decentrale stemopneming alleen enveloppen).
+- *Invullen verplicht*: ja of nee. Bij ja kan de chauffeur pas afronden als de aantallen zijn ingevuld; bij nee kan hij het overslaan en kan de coördinator later aanvullen. De beheerder kan per soort een standaardaantal instellen dat vooraf is ingevuld.
+
+**Chauffeur**
+- Bij **Klaar** verschijnt een blok per actieve verkiezing met per soort een teller (− / +) en grote knoppen. Bij één verkiezing is het één blok; bij meerdere staan de blokken onder elkaar, met de naam van de verkiezing erboven.
+- Eén tik op **Opslaan en klaar** slaat de aantallen op en rondt de opdracht af. Bij een stembureau dat twee keer meldt, hoort bij elke opdracht een eigen invoer.
+
+**Coördinator**
+- Op de routepagina en in het portaal zijn de aantallen per opdracht te zien en achteraf te corrigeren. Elke wijziging komt in het logboek.
+
+**Rapport**
+- Als de module aan staat, komen in het rapport de totalen per soort en per verkiezing, ook per route. In een vastgelegde rapportage worden alleen aantallen bewaard, geen persoonsgegevens.
+
+**Gegevensmodel (idee):** nieuwe tabellen los van de bestaande: soorten, verkiezingen van de dag, soorten per verkiezing, en aantallen per opdracht, verkiezing en soort. De bestaande naam *verkiezing* voor vastgelegde rapportages moet daarbij een andere naam krijgen om verwarring te voorkomen.
+
+**Buiten dit onderdeel (later):** verwachte aantallen, controle op de centrale locatie, invoer voor Model N 5.
+
+**Stappen en inschatting (ongeveer 1,5 tot 2 dagen)**
+1. Module aan/uit, soorten en verkiezingen in Beheer.
+2. Invoerblok voor de chauffeur bij Klaar, met de instelling verplicht of niet.
+3. Tonen en corrigeren door de coördinator, met logboek.
+4. Totalen in het rapport en de Excel-download.
+
 ### Open vragen
 - Decentrale of centrale stemopneming (DSO of CSO)? Dat bepaalt wat er fysiek naar de centrale locatie gaat.
 - Welke soorten stembescheiden per verkiezing precies (stembussen of transportboxen, enveloppen met proces-verbaal, overige)?
