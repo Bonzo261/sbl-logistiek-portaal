@@ -1,0 +1,34 @@
+{% extends "basis.html" %}{% block inhoud %}<p><a class="knop grijs" href="{{ url_for('beheer') }}">← Terug naar beheer</a></p>
+<h1>Stembescheiden</h1>
+<div class="kaart"><p class="klein">Optionele module. Staat hij uit, dan verandert er niets voor chauffeurs en coördinatoren. Aan: bij <b>Klaar</b> geeft de chauffeur aan wat hij meeneemt, per verkiezing.</p>
+<form method="post" class="rij"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="instellingen">
+<label><input type="checkbox" name="module" value="1" {{ 'checked' if module }}> Module aan</label>
+<label><input type="checkbox" name="verplicht" value="1" {{ 'checked' if verplicht }}> Invullen verplicht voor chauffeurs</label>
+<button>Opslaan</button></form></div>
+
+<div class="kaart"><h2>Soorten stembescheiden</h2>
+<p class="klein">Bepaal zelf wat jullie gebruiken (bijvoorbeeld transportbox, tas of stembus). De categorie is voor later: het overdrachtsdocument telt per categorie.</p>
+{% if not soorten %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="voorbeelden"><button class="grijs">Voorbeelden toevoegen</button></form>{% endif %}
+{% for x in soorten %}<form method="post" class="rij" style="align-items:center;margin:6px 0"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ x.id }}">
+<input name="naam" value="{{ x.naam }}" maxlength="60" size="22" required>
+<select name="categorie">{% for k, l in categorieen.items() %}<option value="{{ k }}" {{ 'selected' if x.categorie == k }}>{{ l }}</option>{% endfor %}</select>
+<label class="klein">standaard <input name="standaard" value="{{ x.standaard }}" size="3" inputmode="numeric"></label>
+<label class="klein">volgorde <input name="volgorde" value="{{ x.volgorde }}" size="3" inputmode="numeric"></label>
+<label class="klein"><input type="checkbox" name="actief" value="1" {{ 'checked' if x.actief }}> actief</label>
+<button name="actie" value="soort_opslaan">Opslaan</button><button name="actie" value="soort_verwijder" class="rood" formnovalidate onclick="return confirm('Soort verwijderen?')">Verwijderen</button></form>{% endfor %}
+<hr><form method="post" class="rij" style="align-items:center"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="soort_toevoegen">
+<input name="naam" placeholder="Nieuwe soort, bijv. Tas" maxlength="60" size="22" required>
+<select name="categorie">{% for k, l in categorieen.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
+<label class="klein">standaard <input name="standaard" value="0" size="3" inputmode="numeric"></label><button>Toevoegen</button></form></div>
+
+<div class="kaart"><h2>Verkiezingen van de dag</h2>
+<p class="klein">Maak per verkiezing een regel aan en kies welke soorten daarbij horen. Alleen actieve verkiezingen verschijnen bij de chauffeur.</p>
+{% for v in verk %}<form method="post" class="kaart" style="margin:8px 0"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ v.id }}">
+<div class="rij" style="align-items:center"><input name="naam" value="{{ v.naam }}" maxlength="80" size="26" required><input type="date" name="datum" value="{{ v.datum }}" required>
+<label class="klein"><input type="checkbox" name="actief" value="1" {{ 'checked' if v.actief }}> actief</label></div>
+<p class="klein">{% for x in soorten %}<label style="margin-right:12px"><input type="checkbox" name="soort" value="{{ x.id }}" {{ 'checked' if x.id in v.soorten }}> {{ x.naam }}</label>{% endfor %}{% if not soorten %}Voeg eerst soorten toe.{% endif %}</p>
+<button name="actie" value="verkiezing_opslaan">Opslaan</button> <button name="actie" value="verkiezing_verwijder" class="rood" formnovalidate onclick="return confirm('Verkiezing verwijderen?')">Verwijderen</button></form>{% endfor %}
+<form method="post" class="kaart" style="margin:8px 0"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="verkiezing_toevoegen">
+<div class="rij" style="align-items:center"><input name="naam" placeholder="Nieuwe verkiezing, bijv. Gemeenteraad" maxlength="80" size="26" required><input type="date" name="datum" value="{{ vandaag }}" required></div>
+<p class="klein">{% for x in soorten if x.actief %}<label style="margin-right:12px"><input type="checkbox" name="soort" value="{{ x.id }}" checked> {{ x.naam }}</label>{% endfor %}</p>
+<button>Verkiezing toevoegen</button></form></div>{% endblock %}

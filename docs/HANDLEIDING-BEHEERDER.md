@@ -49,6 +49,14 @@ Voor een softwareleverancier die zelf berichten wil aanleveren: *Beheer → Kopp
 - **Download** af en toe een back-up en bewaar die op een andere plek. Een back-up bevat wachtwoord-hashes en 2FA-sleutels, dus bewaar hem veilig.
 - **Herstellen** vervangt alle gegevens door die uit het bestand. Doe dat alleen bewust.
 
+## Stembescheiden (optionele module)
+*Beheer → Stembescheiden*. Standaard staat de module uit en verandert er niets. Zet je hem aan, dan geeft de chauffeur bij **Klaar** aan wat hij meeneemt, per verkiezing.
+1. **Soorten:** bepaal zelf wat jullie gebruiken, bijvoorbeeld transportbox, stembus, tas of krat. Met *Voorbeelden toevoegen* krijg je een startlijst. Per soort stel je een categorie (transportbox/stembus, envelop met proces-verbaal of overig), een standaardaantal, de volgorde en actief/inactief in. Een soort die al is ingevuld kun je niet verwijderen, wel uitzetten.
+2. **Verkiezingen van de dag:** maak per verkiezing een regel (naam en datum) en kies welke soorten erbij horen. Zijn er meerdere verkiezingen op één dag, dan ziet de chauffeur een blok per verkiezing. Alleen actieve verkiezingen verschijnen.
+3. **Module aan** en eventueel **Invullen verplicht voor chauffeurs**. Bij verplicht kan de chauffeur pas afronden als de aantallen zijn ingevuld; ze staan voorgevuld met het standaardaantal. Bij niet verplicht kan hij ook kiezen voor *Alleen klaar, zonder aantallen*.
+
+Coördinatoren en beheerders kunnen afronden zonder aantallen en de aantallen later aanvullen of corrigeren via dezelfde pagina. Elke wijziging komt in het logboek (type *Stembescheiden*). Zet je de module weer uit, dan blijven de ingevulde aantallen bewaard.
+
 ## Rapportage
 Onder **Rapportage** (ook zichtbaar voor coördinatoren) staat een managementrapport:
 - cijfers in het kort: berichten, afgerond, nog open, looptijd, gateway-storingen;

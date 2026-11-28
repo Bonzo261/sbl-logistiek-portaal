@@ -41,3 +41,22 @@ CREATE TABLE IF NOT EXISTS verkiezing_regel (
   nummer INTEGER, naam TEXT NOT NULL DEFAULT '', route_nummer INTEGER,
   ontvangen TEXT, toegewezen TEXT, geaccepteerd TEXT, klaar TEXT
 );
+CREATE TABLE IF NOT EXISTS bescheiden_soort (
+  id INTEGER PRIMARY KEY, naam TEXT NOT NULL, categorie TEXT NOT NULL DEFAULT 'overig',
+  standaard INTEGER NOT NULL DEFAULT 0, actief INTEGER NOT NULL DEFAULT 1, volgorde INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS bescheiden_verkiezing (
+  id INTEGER PRIMARY KEY, naam TEXT NOT NULL, datum TEXT NOT NULL, actief INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS bescheiden_verkiezing_soort (
+  verkiezing_id INTEGER NOT NULL REFERENCES bescheiden_verkiezing(id) ON DELETE CASCADE,
+  soort_id INTEGER NOT NULL REFERENCES bescheiden_soort(id) ON DELETE CASCADE,
+  PRIMARY KEY (verkiezing_id, soort_id)
+);
+CREATE TABLE IF NOT EXISTS bescheiden_aantal (
+  bericht_id INTEGER NOT NULL REFERENCES bericht(id) ON DELETE CASCADE,
+  verkiezing_id INTEGER NOT NULL REFERENCES bescheiden_verkiezing(id) ON DELETE CASCADE,
+  soort_id INTEGER NOT NULL REFERENCES bescheiden_soort(id) ON DELETE CASCADE,
+  aantal INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (bericht_id, verkiezing_id, soort_id)
+);

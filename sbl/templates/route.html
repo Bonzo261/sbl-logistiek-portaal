@@ -14,7 +14,7 @@
  <strong>Stembureau {{ b.sb_nummer }} – {{ b.sb_naam }}</strong><br>{{ b.adres }}<br>
  <p class="rij"><a class="knop" href="tel:{{ b.telefoon|replace(' ','') }}">📞 Bel voorzitter stembureau-{{ b.sb_nummer }}</a>
  <a class="knop grijs" href="https://www.google.com/maps/dir/?api=1&destination={{ b.adres|urlencode }}">Navigeer</a>
- <form method="post" action="{{ url_for('bericht_klaar', bid=b.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="terug" value="{{ url_for('route_pagina', route_id=route.id) }}"><button class="groen">Klaar</button></form></p>
+ {% if bescheiden_actief %}<a class="knop groen" href="{{ url_for('bericht_bescheiden', bid=b.id) }}">Klaar</a>{% else %}<form method="post" action="{{ url_for('bericht_klaar', bid=b.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="terug" value="{{ url_for('route_pagina', route_id=route.id) }}"><button class="groen">Klaar</button></form>{% endif %}</p>
 </div>{% endfor %}{% if not items %}<p class="klein">Geen openstaande opdrachten.</p>{% endif %}</div>
 <script>
 (function(){

@@ -116,10 +116,9 @@ Automatisch printen (kiosk), optionele Epson ePOS-printer, Postgres (alleen nodi
 
 Wensen:
 - Stembescheiden als optionele module (standaard uit, aan te zetten in Beheer):
-  - Meerdere verkiezingen op één dag: stembescheiden per verkiezing registreren (zie `docs/WENSEN.md`).
+  - Gebouwd: module aan/uit, eigen soorten en verkiezingen in Beheer, invoer door de chauffeur bij Klaar (verplicht of niet). Nog open: overzicht en totalen voor de coördinator en het rapport.
   - Controle op de centrale locatie: wat de chauffeur heeft ingevuld naast wat er daadwerkelijk wordt ontvangen, met afwijkingen.
   - Invoer voor het overdrachtsdocument (Model N 5) per verkiezing, op basis van de ontvangen stukken.
-  - Spullen registreren bij het ophalen: de chauffeur geeft op de locatie aan wat hij meeneemt (aantal tassen, kratten en stembussen). Zie de haalbaarheid in `docs/WENSEN.md`.
 - Pushmeldingen bij een vergrendelde telefoon (Web Push; op iOS alleen als de site op het beginscherm staat).
 
 ## Licentie
