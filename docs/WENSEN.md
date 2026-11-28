@@ -67,7 +67,7 @@ De stembescheiden-onderdelen komen als **module die je in Beheer aan of uit zet*
 Zo kan een gemeente die alleen de logistiek van de routes wil, de app ongewijzigd blijven gebruiken, en kan een gemeente die ook de stembescheiden wil bijhouden de module aanzetten. De module wordt pas gebouwd als de vraag er daadwerkelijk komt; dit is vastgelegd om er bij het ontwerpen van de basis rekening mee te houden (bijvoorbeeld door de nieuwe tabellen los te houden van de bestaande).
 
 ## Uitwerking: invoer door de chauffeur (stembescheiden)
-**Status:** stap 1 en 2 zijn gebouwd (module aan/uit, soorten en verkiezingen in Beheer, invoer door de chauffeur bij Klaar). Stap 3 (knop in het portaal en overzicht voor de coördinator) en stap 4 (totalen in het rapport) staan nog open.
+**Status:** stap 1 tot en met 4 zijn gebouwd: module aan/uit, soorten en verkiezingen in Beheer, invoer door de chauffeur bij Klaar, overzicht en correctie voor de coördinator, en totalen in de rapportage, de Excel-download en het archief.
 
 Besluiten van 28 november 2026. Dit is het ontwerp voor het eerste onderdeel van de optionele module; de controle op de centrale locatie en het overdrachtsdocument volgen later.
 
