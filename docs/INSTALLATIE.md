@@ -93,3 +93,6 @@ Of een mail in de inbox of in de spam landt, hangt vooral af van de instellingen
 - **SPF, DKIM en DMARC** moeten voor het domein van het afzenderadres zijn ingesteld bij de DNS-beheerder of de mailprovider. Dit is de belangrijkste oorzaak.
 - Test met een dienst als mail-tester.com: stuur een testmail naar het adres dat die dienst geeft (Beheer → Koppelingen → E-mail → *Opslaan en testmail*, of de testmail bij Stembescheiden) en lees het rapport.
 - Zet de afzender bij een ontvangende gemeente eventueel op de lijst van vertrouwde afzenders.
+- **DKIM met Plesk en DNS bij een andere partij (bijvoorbeeld TransIP):** Plesk ondertekent de mail wel (selector zichtbaar in de mailbron als `s=...`), maar de publieke sleutel moet zelf in de DNS van het domein staan. Kopieer in Plesk (*Websites en domeinen → DNS-instellingen*) het TXT-record `<selector>._domainkey` en plaats het ongewijzigd bij de DNS-beheerder. Een afgekapte of verkeerd overgetypte sleutel geeft "DKIM-record onjuist".
+- **UCEPROTECT-vermeldingen (niveau 2 en 3)** gaan over een heel netwerkblok van de hostingprovider, niet over jouw server. Grote mailproviders gebruiken deze lijst nauwelijks. Een verzoek tot verwijdering helpt meestal niet; het beste is dat de hostingprovider het oplost.
+- Een List-Unsubscribe-header en BIMI zijn niet nodig voor enkele, persoonlijke bevestigingsmails.
