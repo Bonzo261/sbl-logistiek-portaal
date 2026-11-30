@@ -95,7 +95,7 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
-    if os.environ.get("SBL_PROXY", "0") == "1":  # achter een reverse proxy (Plesk/nginx/Caddy)
+    if os.environ.get("SBL_PROXY", "0") == "1":  # achter een reverse proxy (nginx, Apache, Caddy)
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     if not app.config["SECRET_KEY"]:
         # Vaste sleutel in de database zodat sessies een herstart overleven.

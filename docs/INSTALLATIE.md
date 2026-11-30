@@ -4,7 +4,7 @@ Voor wie het SBL Logistiek Portaal op een eigen server zet. Je hebt een server n
 
 ## 1. Voorbereiding
 - Een domeinnaam, bijvoorbeeld `portaal.voorbeeld.nl`, die naar de server wijst.
-- Een reverse proxy met HTTPS (Caddy, nginx of Apache/Plesk). Zonder HTTPS werken inloggen en de beveiligde cookies niet goed.
+- Een reverse proxy met HTTPS (bijvoorbeeld Caddy, nginx of Apache). Zonder HTTPS werken inloggen en de beveiligde cookies niet goed.
 - Een telefoon die de sms'jes van de stembureauvoorzitters ontvangt en doorstuurt (de *gateway*). Bij voorkeur een eigen telefoon die aan de lader blijft en niet voor iets anders wordt gebruikt.
 - Een lijst van de stembureaus (nummer, naam, adres, telefoon, eventueel route) als `.csv`, `.xlsx` of `.ods`.
 
@@ -18,10 +18,10 @@ docker compose up -d --build
 docker run -d --name sbl --restart unless-stopped -p 127.0.0.1:8000:8000 \
   -v sbl-data:/data -e SBL_HTTPS=1 -e SBL_PROXY=1 <gebruiker>/sbl-logistiek-portaal:latest
 ```
-Let op bij Portainer of een andere beheertool:
+Let op bij een beheertool voor containers (zoals Portainer) of een hostingpaneel:
 - Het volume moet op `/data` in de container staan, anders raakt de database bij een nieuwe container kwijt.
 - Zet `SBL_HTTPS=1` en `SBL_PROXY=1` bij de omgevingsvariabelen.
-- Publiceer poort 8000 **alleen op `127.0.0.1`** (in Portainer: host-IP `127.0.0.1`). Staat de poort open naar het internet, dan krijg je regelmatig meldingen van scanners in het log ("Invalid HTTP request line") en omzeilt iedereen je HTTPS-proxy.
+- Publiceer poort 8000 **alleen op `127.0.0.1`** (in een beheertool: host-IP `127.0.0.1`). Staat de poort open naar het internet, dan krijg je regelmatig meldingen van scanners in het log ("Invalid HTTP request line") en omzeilt iedereen je HTTPS-proxy.
 
 ### Zonder Docker
 ```
@@ -32,7 +32,7 @@ gunicorn -b 127.0.0.1:8000 -w 2 wsgi:app
 ## 3. Reverse proxy
 Laat de proxy verkeer doorsturen naar `http://127.0.0.1:8000` en laat hem de header `X-Forwarded-Proto` op `https` zetten.
 
-Apache (bijvoorbeeld in Plesk bij *Extra Apache-richtlijnen voor HTTPS*):
+Apache (in een hostingpaneel meestal te zetten bij de extra Apache-richtlijnen voor HTTPS van de site):
 ```
 ProxyPreserveHost On
 ProxyRequests Off
@@ -91,8 +91,9 @@ Zie de tabel in de [README](../README.md#instellingen-omgevingsvariabelen).
 Of een mail in de inbox of in de spam landt, hangt vooral af van de instellingen van het domein van het afzenderadres, niet van de app. Controleer:
 - **Gebruik een afzenderadres op een domein waarvan je de mailserver gebruikt**, en verstuur via de SMTP-server van dat domein. Een afzender van het ene domein via de server van een ander domein wordt vaak als spam gezien.
 - **SPF, DKIM en DMARC** moeten voor het domein van het afzenderadres zijn ingesteld bij de DNS-beheerder of de mailprovider. Dit is de belangrijkste oorzaak.
-- Test met een dienst als mail-tester.com: stuur een testmail naar het adres dat die dienst geeft (Beheer → Koppelingen → E-mail → *Opslaan en testmail*, of de testmail bij Stembescheiden) en lees het rapport.
+- Test met een online dienst voor mailcontrole (zoals mail-tester.com): stuur een testmail naar het adres dat die dienst geeft (Beheer → Koppelingen → E-mail → *Opslaan en testmail*, of de testmail bij Stembescheiden) en lees het rapport.
 - Zet de afzender bij een ontvangende gemeente eventueel op de lijst van vertrouwde afzenders.
-- **DKIM met Plesk en DNS bij een andere partij (bijvoorbeeld TransIP):** Plesk ondertekent de mail wel (selector zichtbaar in de mailbron als `s=...`), maar de publieke sleutel moet zelf in de DNS van het domein staan. Kopieer in Plesk (*Websites en domeinen → DNS-instellingen*) het TXT-record `<selector>._domainkey` en plaats het ongewijzigd bij de DNS-beheerder. Een afgekapte of verkeerd overgetypte sleutel geeft "DKIM-record onjuist".
-- **UCEPROTECT-vermeldingen (niveau 2 en 3)** gaan over een heel netwerkblok van de hostingprovider, niet over jouw server. Grote mailproviders gebruiken deze lijst nauwelijks. Een verzoek tot verwijdering helpt meestal niet; het beste is dat de hostingprovider het oplost.
+- **DKIM:** wordt de mail door je mailserver of hostingpaneel ondertekend, maar staat de DNS van het domein bij een andere partij, dan moet je de publieke DKIM-sleutel (een TXT-record `<selector>._domainkey`, de selector staat in de mailbron als `s=...`) ongewijzigd daar plaatsen. Een afgekapte of verkeerd overgetypte sleutel geeft "DKIM-record onjuist".
+- **Vermeldingen op een zwarte lijst** van het IP-adres gaan soms over een heel netwerkblok van de hostingprovider, niet over jouw server. Controleer welke lijst het is en of grote mailproviders die gebruiken; een verzoek tot verwijdering helpt dan meestal niet en kan alleen de hostingprovider oplossen.
+- **Ontvangende organisaties met een eigen spamfilter** (bijvoorbeeld Microsoft 365) kunnen mail van een nieuw domein toch als ongewenst markeren, ook als SPF, DKIM en DMARC kloppen. Laat de beheerder daar het afzenderdomein als vertrouwd instellen, of verstuur via de mailserver van die organisatie zelf.
 - Een List-Unsubscribe-header en BIMI zijn niet nodig voor enkele, persoonlijke bevestigingsmails.
