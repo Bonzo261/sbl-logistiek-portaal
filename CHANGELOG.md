@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Gewijzigd
+- E-mail: het bericht-ID gebruikt nu het domein van het afzenderadres en de mail is gemarkeerd als automatisch bericht; dit verkleint de kans op spam. De installatiehandleiding beschrijft wat te controleren bij mail die in de spam belandt.
 ### Toegevoegd
 - De tekst van de ontvangstbevestiging is aan te passen (Beheer → Stembescheiden): onderwerp, tekst en gemeentenaam met invulvelden, testmail naar jezelf en herstel van de standaardtekst. De zin dat het adres niet is opgeslagen blijft altijd onderaan staan.
 

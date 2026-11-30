@@ -86,3 +86,10 @@ Zie de tabel in de [README](../README.md#instellingen-omgevingsvariabelen).
 - [ ] Back-up gedownload en op een andere plek bewaard
 - [ ] Webhook-sleutel is een gegenereerde, geen eigen testsleutel
 - [ ] Chauffeurs en coördinatoren hebben hun handleiding
+
+### Mail komt in de spam terecht
+Of een mail in de inbox of in de spam landt, hangt vooral af van de instellingen van het domein van het afzenderadres, niet van de app. Controleer:
+- **Gebruik een afzenderadres op een domein waarvan je de mailserver gebruikt**, en verstuur via de SMTP-server van dat domein. Een afzender van het ene domein via de server van een ander domein wordt vaak als spam gezien.
+- **SPF, DKIM en DMARC** moeten voor het domein van het afzenderadres zijn ingesteld bij de DNS-beheerder of de mailprovider. Dit is de belangrijkste oorzaak.
+- Test met een dienst als mail-tester.com: stuur een testmail naar het adres dat die dienst geeft (Beheer → Koppelingen → E-mail → *Opslaan en testmail*, of de testmail bij Stembescheiden) en lees het rapport.
+- Zet de afzender bij een ontvangende gemeente eventueel op de lijst van vertrouwde afzenders.
