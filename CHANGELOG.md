@@ -3,17 +3,17 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
-### Opgelost
-- Een nieuwe beheerder of coördinator die bij de eerste keer inloggen zijn wachtwoord moet wijzigen, kwam bij verplichte tweestapsverificatie in een omleidingslus ("te vaak omgeleid"). Eerst wordt nu het wachtwoord gewijzigd en daarna de 2FA ingesteld.
-### Gewijzigd
-- Routepagina: de knoppen *Bel voorzitter* en *Navigeer* verschijnen alleen als het stembureau een telefoonnummer respectievelijk adres heeft.
+
+## [1.3.0] – 2026-11-30
 ### Toegevoegd
 - Portaal: een kleine **+** om een stembureau handmatig toe te voegen met alleen het nummer (bijvoorbeeld na een telefoontje). Een onbekend nummer komt als onbekend bericht in de lijst.
 - Beheer → Stembureaus: optie om de telefoonnummers van voorzitters niet te tonen (portaal, lijsten en importvoorbeeld). De knop *Bel voorzitter* bij de chauffeur blijft werken.
-### Gewijzigd
-- E-mail: het bericht-ID gebruikt nu het domein van het afzenderadres en de mail is gemarkeerd als automatisch bericht; dit verkleint de kans op spam. De installatiehandleiding beschrijft wat te controleren bij mail die in de spam belandt.
-### Toegevoegd
 - De tekst van de ontvangstbevestiging is aan te passen (Beheer → Stembescheiden): onderwerp, tekst en gemeentenaam met invulvelden, testmail naar jezelf en herstel van de standaardtekst. De zin dat het adres niet is opgeslagen blijft altijd onderaan staan.
+### Gewijzigd
+- Routepagina: de knoppen *Bel voorzitter* en *Navigeer* verschijnen alleen als het stembureau een telefoonnummer respectievelijk adres heeft.
+- E-mail: het bericht-ID gebruikt nu het domein van het afzenderadres en de mail is gemarkeerd als automatisch bericht; dit verkleint de kans op spam. De installatiehandleiding beschrijft wat te controleren bij mail die in de spam belandt.
+### Opgelost
+- Een nieuwe beheerder of coördinator die bij de eerste keer inloggen zijn wachtwoord moet wijzigen, kwam bij verplichte tweestapsverificatie in een omleidingslus ("te vaak omgeleid"). Eerst wordt nu het wachtwoord gewijzigd en daarna de 2FA ingesteld.
 
 ## [1.2.0] – 2026-11-30
 ### Toegevoegd
