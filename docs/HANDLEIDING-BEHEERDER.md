@@ -16,7 +16,7 @@ Stel het aantal routes in. Een route die nog stembureaus of openstaande berichte
 - Controleer na de import adressen en telefoonnummers steekproefsgewijs.
 
 ## Gebruikers
-- *Beheer → Gebruikers*: rollen zijn **beheerder**, **coördinator** en **chauffeur** (gekoppeld aan één route).
+- *Beheer → Gebruikers*: rollen zijn **beheerder**, **coördinator** en **chauffeur** (gekoppeld aan één route) en eventueel **ontvanger** (alleen de pagina Ontvangst). De rol van een bestaande gebruiker wijzig je in de lijst met de keuzelijst en *Wijzig*; kies bij chauffeur ook de route. Je eigen rol en die van de enige beheerder kun je niet wijzigen.
 - **In bulk chauffeursaccounts maken**: één per route (`route1`, `route2`, …) met een tijdelijk wachtwoord. Bij de eerste keer inloggen moet het wachtwoord gewijzigd worden. Download de lijst met tijdelijke wachtwoorden als Excel om per persoon uit te delen.
 - **Selectie**: vink gebruikers aan en kies een actie: nieuw tijdelijk wachtwoord, 2FA resetten, route wijzigen of verwijderen.
 - Een wachtwoordwijziging of reset beëindigt alle lopende sessies van die gebruiker.

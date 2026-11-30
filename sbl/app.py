@@ -384,6 +384,30 @@ def create_app(config=None):
             flash("Wachtwoord ingesteld.")
         return redirect(url_for("beheer_gebruikers"))
 
+    @app.post("/beheer/gebruikers/<int:uid>/rol")
+    @rol_vereist("beheerder")
+    def gebruiker_rol(uid):
+        rol = request.form.get("rol")
+        u = db().execute("SELECT * FROM gebruiker WHERE id=?", (uid,)).fetchone()
+        if not u or rol not in ROLLEN:
+            abort(404)
+        if uid == g.gebruiker["id"]:
+            flash("Je kunt je eigen rol niet wijzigen; laat dat door een andere beheerder doen.")
+            return redirect(url_for("beheer_gebruikers"))
+        route_id = request.form.get("route_id", type=int) if rol == "chauffeur" else None
+        if rol == "chauffeur" and not db().execute("SELECT 1 FROM route WHERE id=?", (route_id,)).fetchone():
+            flash("Kies een route voor een chauffeur.")
+            return redirect(url_for("beheer_gebruikers"))
+        if rol == u["rol"] and route_id == u["route_id"]:
+            return redirect(url_for("beheer_gebruikers"))
+        if u["rol"] == "beheerder" and rol != "beheerder" and db().execute("SELECT COUNT(*) n FROM gebruiker WHERE rol='beheerder'").fetchone()["n"] < 2:
+            flash("Dit is de enige beheerder; maak eerst een andere beheerder aan.")
+            return redirect(url_for("beheer_gebruikers"))
+        db().execute("UPDATE gebruiker SET rol=?, route_id=?, sessie_versie=sessie_versie+1 WHERE id=?", (rol, route_id, uid))
+        audit(f"gebruiker {u['naam']}: rol gewijzigd van {u['rol']} naar {rol}")
+        flash(f"Rol van {u['naam']} is nu {rol}. De gebruiker moet opnieuw inloggen.")
+        return redirect(url_for("beheer_gebruikers"))
+
     @app.post("/beheer/gebruikers/<int:uid>/reset2fa")
     @rol_vereist("beheerder")
     def gebruiker_reset2fa(uid):
