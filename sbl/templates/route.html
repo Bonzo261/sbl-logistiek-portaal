@@ -12,8 +12,8 @@
  <form method="post" action="{{ url_for('bericht_verplaats', bid=b.id) }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="terug" value="{{ request.path }}"><input type="hidden" name="richting" value="op"><button class="grijs" title="Eerder" aria-label="Eerder" {% if loop.first %}disabled{% endif %}>▲</button></form>
  <form method="post" action="{{ url_for('bericht_verplaats', bid=b.id) }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="terug" value="{{ request.path }}"><input type="hidden" name="richting" value="neer"><button class="grijs" title="Later" aria-label="Later" {% if loop.last %}disabled{% endif %}>▼</button></form></span>{% endif %}<br>
  <strong>Stembureau {{ b.sb_nummer }} – {{ b.sb_naam }}</strong><br>{{ b.adres }}<br>
- <p class="rij"><a class="knop" href="tel:{{ b.telefoon|replace(' ','') }}">📞 Bel voorzitter stembureau-{{ b.sb_nummer }}</a>
- <a class="knop grijs" href="https://www.google.com/maps/dir/?api=1&destination={{ b.adres|urlencode }}">Navigeer</a>
+ <p class="rij">{% if b.telefoon and b.telefoon.strip() %}<a class="knop" href="tel:{{ b.telefoon|replace(' ','') }}">📞 Bel voorzitter stembureau-{{ b.sb_nummer }}</a>{% endif %}
+ {% if b.adres and b.adres.strip() %}<a class="knop grijs" href="https://www.google.com/maps/dir/?api=1&destination={{ b.adres|urlencode }}">Navigeer</a>{% endif %}
  {% if bescheiden_actief %}<a class="knop groen" href="{{ url_for('bericht_bescheiden', bid=b.id) }}">Klaar</a>{% else %}<form method="post" action="{{ url_for('bericht_klaar', bid=b.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="terug" value="{{ url_for('route_pagina', route_id=route.id) }}"><button class="groen">Klaar</button></form>{% endif %}</p>
 </div>{% endfor %}{% if not items %}<p class="klein">Geen openstaande opdrachten.</p>{% endif %}</div>
 <script>

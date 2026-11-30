@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Gewijzigd
+- Routepagina: de knoppen *Bel voorzitter* en *Navigeer* verschijnen alleen als het stembureau een telefoonnummer respectievelijk adres heeft.
 ### Toegevoegd
 - Portaal: een kleine **+** om een stembureau handmatig toe te voegen met alleen het nummer (bijvoorbeeld na een telefoontje). Een onbekend nummer komt als onbekend bericht in de lijst.
 - Beheer → Stembureaus: optie om de telefoonnummers van voorzitters niet te tonen (portaal, lijsten en importvoorbeeld). De knop *Bel voorzitter* bij de chauffeur blijft werken.
