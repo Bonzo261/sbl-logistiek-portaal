@@ -1295,3 +1295,19 @@ def test_handmatig_toevoegen_en_telefoon_verbergen(client):
     assert "0612345678" not in c.get("/beheer/stembureaus").get_data(as_text=True)
     post(c, "/beheer/telefoon", {"telefoon_tonen": "1"}, "/beheer/stembureaus")
     assert "0612345678" in c.get("/portaal").get_data(as_text=True)
+
+
+def test_geen_belknop_zonder_telefoonnummer(client):
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "8", "naam": "Zonder", "adres": "", "telefoon": "", "route_id": "1"}, "/beheer/stembureaus")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "9", "naam": "Met", "adres": "Straat 2", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
+    k = sleutel(c)
+    for n in ("8", "9"):
+        c.post(f"/api/sms?sleutel={k}", json={"message": n})
+    post(c, "/bericht/1/route", {"route_id": "1"}, "/portaal")
+    post(c, "/bericht/2/route", {"route_id": "1"}, "/portaal")
+    pagina = c.get("/route/1").get_data(as_text=True)
+    assert "Bel voorzitter stembureau-9" in pagina and "Bel voorzitter stembureau-8" not in pagina
+    assert pagina.count("Navigeer") == 1
