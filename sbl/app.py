@@ -190,6 +190,7 @@ def create_app(config=None):
         gb = g.get("gebruiker")
         return {"gebruiker": gb, "nu_tijd": nu(app),
                 "storing": bool(gb and gb["rol"] in ("beheerder", "coordinator") and storing_nu(db())),
+                "telefoon_tonen": instelling("telefoon_tonen", "1") == "1",
                 "bescheiden_module": bool(gb and gb["rol"] in ("beheerder", "coordinator") and instelling("bescheiden_module", "0") == "1"),
                 "ontvangst_module": bool(gb and gb["rol"] in ("beheerder", "coordinator", "ontvanger") and ontvangst_aan())}
 
@@ -620,6 +621,20 @@ def create_app(config=None):
                                nieuwste=db().execute("SELECT COALESCE(MAX(id),0) m FROM bericht").fetchone()["m"],
                                geluid=instelling("geluid_nieuw", "1") == "1",
                                routes=routes(), adviesnrs=adviesnrs)
+
+    @app.post("/bericht/nieuw")
+    @rol_vereist("beheerder", "coordinator")
+    def bericht_handmatig():
+        """Een opdracht handmatig toevoegen met een stembureaunummer (bijvoorbeeld na een telefoontje)."""
+        ruw = request.form.get("nummer", "").strip()
+        if not re.fullmatch(r"[0-9]{1,9}", ruw):
+            flash("Vul een stembureaunummer in (alleen cijfers).")
+            return redirect(url_for("portaal"))
+        bid, sb = bericht_opslaan(f"{int(ruw)} (handmatig toegevoegd)", int(ruw))
+        audit(f"bericht {bid} handmatig toegevoegd voor nummer {int(ruw)}")
+        flash(f"Stembureau {sb['nummer']} – {sb['naam']} toegevoegd." if sb
+              else f"Nummer {int(ruw)} komt niet voor in de stembureaus; het staat als onbekend bericht in de lijst.")
+        return redirect(url_for("portaal"))
 
     @app.get("/portaal/status.json")
     @rol_vereist("beheerder", "coordinator")
@@ -2025,6 +2040,15 @@ def create_app(config=None):
         audit(f"acceptatie door chauffeur {'aan' if aan == '1' else 'uit'}, rijvolgorde {'aan' if request.form.get('rijvolgorde') else 'uit'}")
         flash("Werkwijze opgeslagen.")
         return redirect(url_for("beheer_chauffeurs"))
+
+    @app.post("/beheer/telefoon")
+    @rol_vereist("beheerder")
+    def beheer_telefoon():
+        tonen = "1" if request.form.get("telefoon_tonen") else "0"
+        zet_instelling("telefoon_tonen", tonen)
+        audit(f"telefoonnummers van voorzitters {'tonen' if tonen == '1' else 'verbergen'}")
+        flash("Instelling opgeslagen.")
+        return redirect(url_for("beheer_stembureaus"))
 
     @app.post("/beheer/scherm")
     @rol_vereist("beheerder")
