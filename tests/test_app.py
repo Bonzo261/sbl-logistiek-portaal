@@ -1183,3 +1183,56 @@ def test_rol_wijzigen(client):
     con = d(); con.execute("UPDATE gebruiker SET rol='coordinator' WHERE id=?", (mij,)); con.commit(); con.close()
     post(k, f"/beheer/gebruikers/{mij}/rol", {"rol": "beheerder"}, "/beheer/gebruikers")
     assert rol(mij)[0] == "beheerder"
+
+
+def test_ontvangstbevestiging_voorzitter(client, monkeypatch):
+    import sqlite3
+    from sbl import mail as mailmod
+    verstuurd = []
+    monkeypatch.setattr(mailmod, "stuur", lambda cfg, aan, onderwerp, tekst: verstuurd.append((aan, onderwerp, tekst)))
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School A", "adres": "x", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
+    post(c, "/beheer/bescheiden", {"actie": "voorbeelden"}, "/beheer/bescheiden")
+    d = sqlite3.connect(c.application.config["DATABASE"])
+    soorten = [r[0] for r in d.execute("SELECT id FROM bescheiden_soort WHERE naam IN ('Transportbox','Tas') ORDER BY id")]
+    for k, v in (("smtp_host", "mail.test"), ("smtp_van", "a@b.nl"), ("smtp_publieke_url", "https://x.nl")):
+        d.execute("INSERT OR REPLACE INTO instelling (key, value) VALUES (?,?)", (k, v))
+    d.commit(); d.close()
+    post(c, "/beheer/bescheiden", {"actie": "verkiezing_toevoegen", "naam": "Raad", "datum": "2026-03-18", "soort": [str(x) for x in soorten]}, "/beheer/bescheiden")
+    post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1"}, "/beheer/bescheiden")
+    vid = sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT id FROM bescheiden_verkiezing").fetchone()[0]
+    k = sleutel(c)
+
+    def opdracht(n):
+        c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
+        post(c, f"/bericht/{n}/route", {"route_id": "1"}, "/portaal")
+    form = {"actie": "klaar", f"a_{vid}_{soorten[0]}": "4", f"a_{vid}_{soorten[1]}": "2"}
+    # optie uit: geen veld, geen mail
+    opdracht(1)
+    assert "voorzitter_email" not in c.get("/bericht/1/bescheiden").get_data(as_text=True)
+    post(c, "/bericht/1/bescheiden", dict(form, voorzitter_email="voorzitter@voorbeeld.nl"), "/bericht/1/bescheiden")
+    assert verstuurd == []
+    # optie aan
+    post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1", "bevestiging": "1"}, "/beheer/bescheiden")
+    opdracht(2)
+    assert "voorzitter_email" in c.get("/bericht/2/bescheiden").get_data(as_text=True)
+    post(c, "/bericht/2/bescheiden", dict(form, voorzitter_email="Voorzitter@Voorbeeld.nl"), "/bericht/2/bescheiden")
+    assert len(verstuurd) == 1
+    aan, onderwerp, tekst = verstuurd[0]
+    assert aan == "voorzitter@voorbeeld.nl" and "stembureau 5" in onderwerp and "Raad" in tekst and "4" in tekst and "niet opgeslagen" in tekst
+    # adres staat nergens in de database
+    d = sqlite3.connect(c.application.config["DATABASE"])
+    dump = "\n".join(d.iterdump())
+    assert "voorbeeld.nl" not in dump.replace("mail.test", "").replace("a@b.nl", "").replace("https://x.nl", "") 
+    # leeg of ongeldig adres: geen mail, wel klaar
+    opdracht(3)
+    post(c, "/bericht/3/bescheiden", dict(form, voorzitter_email=""), "/bericht/3/bescheiden")
+    opdracht(4)
+    post(c, "/bericht/4/bescheiden", dict(form, voorzitter_email="geen-adres"), "/bericht/4/bescheiden")
+    assert len(verstuurd) == 1
+    assert d.execute("SELECT COUNT(*) FROM bericht WHERE status='klaar'").fetchone()[0] == 4
+    # corrigeren achteraf mailt niet
+    post(c, "/bericht/2/bescheiden", dict(form, actie="opslaan", voorzitter_email="voorzitter@voorbeeld.nl"), "/bericht/2/bescheiden")
+    assert len(verstuurd) == 1

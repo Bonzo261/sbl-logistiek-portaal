@@ -40,3 +40,6 @@ De app gebruikt geen externe diensten, trackers of lettertype-servers. Verkeer n
 
 ## Een kwetsbaarheid melden
 Zie [`SECURITY.md`](../SECURITY.md).
+
+## Ontvangstbevestiging aan de voorzitter
+Bij de optie *Ontvangstbevestiging mailen* wordt het door de chauffeur ingevulde e-mailadres van de voorzitter alleen gebruikt om één bevestiging te versturen. Het wordt niet in de database, het logboek of de serverlog opgeslagen. De mail zelf gaat via de ingestelde mailserver van de gemeente, en blijft daar onder de gewone bewaarregels van die server staan. Alleen het stembureaunummer, de naam van het stembureau en de aantallen staan in de mail.
