@@ -1236,3 +1236,40 @@ def test_ontvangstbevestiging_voorzitter(client, monkeypatch):
     # corrigeren achteraf mailt niet
     post(c, "/bericht/2/bescheiden", dict(form, actie="opslaan", voorzitter_email="voorzitter@voorbeeld.nl"), "/bericht/2/bescheiden")
     assert len(verstuurd) == 1
+
+
+def test_ontvangstbevestiging_tekst_aanpassen(client, monkeypatch):
+    import sqlite3
+    from sbl import mail as mailmod
+    verstuurd = []
+    monkeypatch.setattr(mailmod, "stuur", lambda cfg, aan, onderwerp, tekst: verstuurd.append((aan, onderwerp, tekst)))
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School A", "adres": "x", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
+    post(c, "/beheer/bescheiden", {"actie": "voorbeelden"}, "/beheer/bescheiden")
+    d = sqlite3.connect(c.application.config["DATABASE"])
+    soorten = [r[0] for r in d.execute("SELECT id FROM bescheiden_soort WHERE naam IN ('Transportbox','Tas') ORDER BY id")]
+    for k, v in (("smtp_host", "mail.test"), ("smtp_van", "a@b.nl"), ("smtp_publieke_url", "https://x.nl")):
+        d.execute("INSERT OR REPLACE INTO instelling (key, value) VALUES (?,?)", (k, v))
+    d.execute("UPDATE gebruiker SET email='admin@gemeente.nl'")
+    d.commit(); d.close()
+    post(c, "/beheer/bescheiden", {"actie": "verkiezing_toevoegen", "naam": "Raad", "datum": "2026-03-18", "soort": [str(x) for x in soorten]}, "/beheer/bescheiden")
+    post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1", "bevestiging": "1"}, "/beheer/bescheiden")
+    vid = sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT id FROM bescheiden_verkiezing").fetchone()[0]
+    assert "Tekst van de ontvangstbevestiging" in c.get("/beheer/bescheiden").get_data(as_text=True)
+    post(c, "/beheer/bescheiden", {"actie": "bevestiging_tekst", "onderwerp": "Bevestiging SB {nummer} – {gemeente}",
+         "tekst": "Hoi {naam}!\n{aantallen}\nOm {tijd} op {datum}. {onbekend} {x", "gemeente": "Gemeente Voorbeeld"}, "/beheer/bescheiden")
+    post(c, "/beheer/bescheiden", {"actie": "bevestiging_test"}, "/beheer/bescheiden")
+    aan, onderwerp, tekst = verstuurd[-1]
+    assert aan == "admin@gemeente.nl" and onderwerp.startswith("[TEST] Bevestiging SB 12 – Gemeente Voorbeeld")
+    assert "Hoi Voorbeeldschool!" in tekst and "{onbekend} {x" in tekst and tekst.rstrip().endswith("niet opgeslagen.")
+    k = sleutel(c)
+    c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
+    post(c, "/bericht/1/route", {"route_id": "1"}, "/portaal")
+    post(c, "/bericht/1/bescheiden", {"actie": "klaar", f"a_{vid}_{soorten[0]}": "4", f"a_{vid}_{soorten[1]}": "2", "voorzitter_email": "v@voorbeeld.nl"}, "/bericht/1/bescheiden")
+    aan, onderwerp, tekst = verstuurd[-1]
+    assert aan == "v@voorbeeld.nl" and onderwerp == "Bevestiging SB 5 – Gemeente Voorbeeld" and "Hoi School A!" in tekst and "Transportbox: 4" in tekst
+    # herstellen
+    post(c, "/beheer/bescheiden", {"actie": "bevestiging_herstel"}, "/beheer/bescheiden")
+    assert "Geachte voorzitter" in c.get("/beheer/bescheiden").get_data(as_text=True)

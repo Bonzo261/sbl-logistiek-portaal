@@ -724,6 +724,26 @@ def create_app(config=None):
     def bevestiging_aan():
         return instelling("bescheiden_bevestiging", "0") == "1" and mail_ingesteld()
 
+    BEVESTIGING_ONDERWERP = "Ontvangstbevestiging stembescheiden stembureau {nummer}"
+    BEVESTIGING_TEKST = ("Geachte voorzitter van stembureau {nummer} ({naam}),\n\n"
+                         "Op {datum} om {tijd} uur zijn de volgende stembescheiden van uw stembureau in ontvangst genomen:\n\n{aantallen}\n\n"
+                         "Klopt dit niet? Neem dan direct contact op met de coordinator.\n\n"
+                         "Met vriendelijke groet,\n{gemeente}")
+    BEVESTIGING_VOET = ("\n\n--\nDit is een automatisch bericht. Uw e-mailadres is alleen gebruikt om deze bevestiging te versturen "
+                        "en is niet opgeslagen.\n")
+    BEVESTIGING_VELDEN = ("nummer", "naam", "datum", "tijd", "aantallen", "gemeente")
+
+    def vul_in(sjabloon, waarden):
+        """Vervangt alleen de bekende {velden}; al het andere (ook losse accolades) blijft staan."""
+        return re.sub(r"\{(\w+)\}", lambda m: str(waarden[m.group(1)]) if m.group(1) in waarden else m.group(0), sjabloon)
+
+    def bevestiging_bericht(nummer, naam, aantallen_tekst, tijdstip):
+        w = {"nummer": nummer, "naam": naam, "datum": tijdstip[:10], "tijd": tijdstip[11:16], "aantallen": aantallen_tekst,
+             "gemeente": instelling("bevestiging_gemeente", "")}
+        onderwerp = vul_in(instelling("bevestiging_onderwerp", "") or BEVESTIGING_ONDERWERP, w).replace("\n", " ").strip()[:200]
+        tekst = vul_in(instelling("bevestiging_tekst", "") or BEVESTIGING_TEKST, w).rstrip() + BEVESTIGING_VOET
+        return onderwerp, tekst
+
     def stuur_bevestiging(adres, b, blokken, waarden):
         """Mailt de voorzitter wat er is meegenomen. Het adres wordt nergens opgeslagen of gelogd."""
         namen = {(bl["id"], x["id"]): (bl["naam"], x["naam"]) for bl in blokken for x in bl["soorten"]}
@@ -732,15 +752,12 @@ def create_app(config=None):
             v, sn = namen.get((vid, sid), ("?", "?"))
             per.setdefault(v, []).append(f"  - {sn}: {aantal}")
         regels = "\n\n".join(f"{v}\n" + "\n".join(r) for v, r in per.items())
-        tekst = (f"Geachte voorzitter van stembureau {b['sb_nummer']} ({b['sb_naam']}),\n\n"
-                 f"Op {nu(app)[:10]} om {nu(app)[11:16]} uur zijn de volgende stembescheiden van uw stembureau in ontvangst genomen "
-                 f"door de logistiek:\n\n{regels}\n\nKlopt dit niet? Neem dan direct contact op met de coördinator.\n\n"
-                 f"Dit is een automatisch bericht. Uw e-mailadres is alleen gebruikt om deze bevestiging te versturen en is niet opgeslagen.\n")
+        onderwerp, tekst = bevestiging_bericht(b["sb_nummer"], b["sb_naam"], regels, nu(app))
         cfg = mail_config()
 
         def werk():
             try:
-                mail.stuur(cfg, adres, f"Ontvangstbevestiging stembescheiden stembureau {b['sb_nummer']}", tekst)
+                mail.stuur(cfg, adres, onderwerp, tekst)
             except Exception as e:  # geen details loggen: die kunnen het adres bevatten
                 app.logger.warning("Ontvangstbevestiging kon niet worden verstuurd (%s)", type(e).__name__)
         if app.config.get("TESTING"):
@@ -968,7 +985,10 @@ def create_app(config=None):
             verk.append(d)
         return render_template("beheer_bescheiden.html", soorten=soorten, verk=verk, categorieen=CATEGORIEEN,
                                module=instelling("bescheiden_module", "0") == "1", verplicht=bescheiden_verplicht(),
-                               ontvangst=instelling("ontvangst_module", "0") == "1", bevestiging=instelling("bescheiden_bevestiging", "0") == "1", vandaag=nu(app)[:10])
+                               ontvangst=instelling("ontvangst_module", "0") == "1", bevestiging=instelling("bescheiden_bevestiging", "0") == "1",
+                               b_onderwerp=instelling("bevestiging_onderwerp", "") or BEVESTIGING_ONDERWERP,
+                               b_tekst=instelling("bevestiging_tekst", "") or BEVESTIGING_TEKST,
+                               b_gemeente=instelling("bevestiging_gemeente", ""), b_velden=BEVESTIGING_VELDEN, vandaag=nu(app)[:10])
 
     @app.post("/beheer/bescheiden")
     @rol_vereist("beheerder")
@@ -1003,6 +1023,30 @@ def create_app(config=None):
                 c.execute("UPDATE bescheiden_soort SET naam=?, categorie=?, standaard=?, actief=?, volgorde=? WHERE id=?",
                           (naam, cat, getal("standaard", 999), 1 if f.get("actief") else 0, getal("volgorde"), sid))
                 audit(f"stembescheiden: soort {naam} gewijzigd")
+        elif actie == "bevestiging_tekst":
+            zet_instelling("bevestiging_onderwerp", f.get("onderwerp", "").strip()[:200])
+            zet_instelling("bevestiging_tekst", f.get("tekst", "").replace("\r\n", "\n").strip()[:3000])
+            zet_instelling("bevestiging_gemeente", f.get("gemeente", "").strip()[:200])
+            audit("stembescheiden: tekst ontvangstbevestiging gewijzigd")
+            flash("Tekst van de ontvangstbevestiging opgeslagen.")
+        elif actie == "bevestiging_herstel":
+            for sl in ("bevestiging_onderwerp", "bevestiging_tekst"):
+                zet_instelling(sl, "")
+            audit("stembescheiden: tekst ontvangstbevestiging hersteld naar standaard")
+            flash("De standaardtekst is hersteld.")
+        elif actie == "bevestiging_test":
+            adres = (g.gebruiker["email"] or "").strip()
+            if not adres:
+                flash("Er is geen e-mailadres bij jouw account ingesteld (Account). De testmail gaat naar jezelf.")
+            elif not mail_ingesteld():
+                flash("E-mail is nog niet ingesteld (Beheer, Koppelingen).")
+            else:
+                onderwerp, tekst = bevestiging_bericht("12", "Voorbeeldschool", "Gemeenteraad\n  - Transportbox: 2\n  - Tas: 1", nu(app))
+                try:
+                    mail.stuur(mail_config(), adres, "[TEST] " + onderwerp, tekst)
+                    flash("Testmail verstuurd naar je eigen e-mailadres.")
+                except mail.MailFout as e:
+                    flash(f"Testmail mislukt: {e}")
         elif actie == "soort_verwijder" and sid:
             if c.execute("SELECT 1 FROM bescheiden_aantal WHERE soort_id=? UNION SELECT 1 FROM ontvangst_aantal WHERE soort_id=?", (sid, sid)).fetchone():
                 flash("Deze soort is al ingevuld; zet hem uit in plaats van te verwijderen.")
