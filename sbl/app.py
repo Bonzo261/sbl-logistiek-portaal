@@ -167,7 +167,7 @@ def create_app(config=None):
                 return redirect(url_for("wachtwoord_verplicht"))
             elif (app.config["TWEEFA_VERPLICHT"] and g.gebruiker["rol"] in ("beheerder", "coordinator")
                   and not g.gebruiker["totp_geheim"]
-                  and request.endpoint not in ("account", "tweefa_start", "tweefa_bevestig", "wachtwoord_wijzigen", "logout", "static")):
+                  and request.endpoint not in ("account", "tweefa_start", "tweefa_bevestig", "wachtwoord_verplicht", "wachtwoord_wijzigen", "logout", "static")):
                 return redirect(url_for("account"))
 
     def ontvangst_aan():

@@ -1311,3 +1311,18 @@ def test_geen_belknop_zonder_telefoonnummer(client):
     pagina = c.get("/route/1").get_data(as_text=True)
     assert "Bel voorzitter stembureau-9" in pagina and "Bel voorzitter stembureau-8" not in pagina
     assert pagina.count("Navigeer") == 1
+
+
+@pytest.mark.parametrize("rol", ["beheerder", "coordinator"])
+def test_nieuwe_gebruiker_met_verplichte_2fa_en_wachtwoordwijziging(client, rol):
+    """Regressie: een nieuwe beheerder/coördinator met 'wachtwoord wijzigen' én verplichte 2FA kwam in een omleidingslus."""
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/gebruikers/nieuw", {"naam": "nieuw", "wachtwoord": "tijdelijkww123", "rol": rol, "moet_wijzigen": "1"}, "/beheer/gebruikers")
+    c.application.config["TWEEFA_VERPLICHT"] = True
+    k = c.application.test_client()
+    r = k.post("/login", data={"naam": "nieuw", "wachtwoord": "tijdelijkww123", "csrf": token(k, "/login")}, follow_redirects=True)
+    assert r.status_code == 200 and "wachtwoord" in r.get_data(as_text=True).lower()
+    r = k.post("/account/wachtwoord", data={"huidig": "tijdelijkww123", "nieuw": "heelnieuwww123", "nieuw2": "heelnieuwww123",
+                                            "csrf": token(k, "/account/nieuw-wachtwoord")}, follow_redirects=True)
+    assert r.status_code == 200 and "2fa" in r.get_data(as_text=True).lower()  # daarna: 2FA instellen
