@@ -55,7 +55,7 @@ gunicorn -b 127.0.0.1:8000 -w 2 wsgi:app
 Om te ontwikkelen: `flask --app wsgi run`.
 
 ### Productie
-- Zet de app achter een reverse proxy met **HTTPS** (Caddy, nginx of Apache/Plesk) en zet `SBL_HTTPS=1` en `SBL_PROXY=1`. Zet `SBL_PROXY` alleen aan als de app niet rechtstreeks bereikbaar is; laat poort 8000 bij voorkeur alleen op `127.0.0.1` luisteren.
+- Zet de app achter een reverse proxy met **HTTPS** (bijvoorbeeld Caddy, nginx of Apache) en zet `SBL_HTTPS=1` en `SBL_PROXY=1`. Zet `SBL_PROXY` alleen aan als de app niet rechtstreeks bereikbaar is; laat poort 8000 bij voorkeur alleen op `127.0.0.1` luisteren.
 - Apache-voorbeeld (extra richtlijnen voor HTTPS):
   ```
   ProxyPreserveHost On
