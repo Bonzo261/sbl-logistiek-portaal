@@ -5,6 +5,7 @@
 <label><input type="checkbox" name="module" value="1" {{ 'checked' if module }}> Module aan</label>
 <label><input type="checkbox" name="verplicht" value="1" {{ 'checked' if verplicht }}> Invullen verplicht voor chauffeurs</label>
 <label><input type="checkbox" name="ontvangst" value="1" {{ 'checked' if ontvangst }}> Controle op de centrale locatie (pagina Ontvangst; aparte rol <i>ontvanger</i> mogelijk)</label>
+<label><input type="checkbox" name="bevestiging" value="1" {{ 'checked' if bevestiging }}> Ontvangstbevestiging mailen naar de voorzitter (optioneel veld voor de chauffeur bij Klaar){% if not mail_ingesteld %} <b class="rood">– e-mail is nog niet ingesteld (Beheer → Koppelingen)</b>{% endif %}</label>
 <button>Opslaan</button></form></div>
 
 <div class="kaart"><h2>Soorten stembescheiden</h2>

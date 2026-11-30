@@ -721,6 +721,33 @@ def create_app(config=None):
         return render_template("bescheiden_overzicht.html", b=r["bescheiden"], rijen=rijen, zonder=zonder, samenvat=samenvat,
                                aantal_klaar=len(klaar), module=instelling("bescheiden_module", "0") == "1")
 
+    def bevestiging_aan():
+        return instelling("bescheiden_bevestiging", "0") == "1" and mail_ingesteld()
+
+    def stuur_bevestiging(adres, b, blokken, waarden):
+        """Mailt de voorzitter wat er is meegenomen. Het adres wordt nergens opgeslagen of gelogd."""
+        namen = {(bl["id"], x["id"]): (bl["naam"], x["naam"]) for bl in blokken for x in bl["soorten"]}
+        per = {}
+        for (bid_, vid, sid, aantal) in waarden:
+            v, sn = namen.get((vid, sid), ("?", "?"))
+            per.setdefault(v, []).append(f"  - {sn}: {aantal}")
+        regels = "\n\n".join(f"{v}\n" + "\n".join(r) for v, r in per.items())
+        tekst = (f"Geachte voorzitter van stembureau {b['sb_nummer']} ({b['sb_naam']}),\n\n"
+                 f"Op {nu(app)[:10]} om {nu(app)[11:16]} uur zijn de volgende stembescheiden van uw stembureau in ontvangst genomen "
+                 f"door de logistiek:\n\n{regels}\n\nKlopt dit niet? Neem dan direct contact op met de coördinator.\n\n"
+                 f"Dit is een automatisch bericht. Uw e-mailadres is alleen gebruikt om deze bevestiging te versturen en is niet opgeslagen.\n")
+        cfg = mail_config()
+
+        def werk():
+            try:
+                mail.stuur(cfg, adres, f"Ontvangstbevestiging stembescheiden stembureau {b['sb_nummer']}", tekst)
+            except Exception as e:  # geen details loggen: die kunnen het adres bevatten
+                app.logger.warning("Ontvangstbevestiging kon niet worden verstuurd (%s)", type(e).__name__)
+        if app.config.get("TESTING"):
+            werk()
+        else:
+            threading.Thread(target=werk, daemon=True).start()
+
     @app.route("/bericht/<int:bid>/bescheiden", methods=["GET", "POST"])
     @rol_vereist("beheerder", "coordinator", "chauffeur")
     def bericht_bescheiden(bid):
@@ -761,8 +788,16 @@ def create_app(config=None):
             audit(f"bericht {bid} stembescheiden opgeslagen")
             if actie == "klaar":
                 markeer_klaar(bid)
+                adres = request.form.get("voorzitter_email", "").strip().lower()
+                if adres and bevestiging_aan() and b["status"] == "onderweg" and waarden:
+                    if not geldig_email(adres):
+                        flash("Het e-mailadres van de voorzitter is ongeldig; er is geen bevestiging verstuurd.")
+                    else:
+                        stuur_bevestiging(adres, b, blokken, waarden)
+                        audit(f"stembescheiden: ontvangstbevestiging verstuurd voor stembureau {b['sb_nummer']} (adres niet opgeslagen)")
+                        flash("De ontvangstbevestiging wordt naar de voorzitter gemaild.")
             return redirect(terug)
-        return render_template("bescheiden.html", b=b, blokken=blokken, terug=terug,
+        return render_template("bescheiden.html", b=b, blokken=blokken, terug=terug, bevestiging=bevestiging_aan(),
                                verplicht=bescheiden_verplicht() and g.gebruiker["rol"] == "chauffeur")
 
     # ---------- controle op de centrale locatie ----------
@@ -933,7 +968,7 @@ def create_app(config=None):
             verk.append(d)
         return render_template("beheer_bescheiden.html", soorten=soorten, verk=verk, categorieen=CATEGORIEEN,
                                module=instelling("bescheiden_module", "0") == "1", verplicht=bescheiden_verplicht(),
-                               ontvangst=instelling("ontvangst_module", "0") == "1", vandaag=nu(app)[:10])
+                               ontvangst=instelling("ontvangst_module", "0") == "1", bevestiging=instelling("bescheiden_bevestiging", "0") == "1", vandaag=nu(app)[:10])
 
     @app.post("/beheer/bescheiden")
     @rol_vereist("beheerder")
@@ -947,6 +982,7 @@ def create_app(config=None):
             zet_instelling("bescheiden_module", "1" if f.get("module") else "0")
             zet_instelling("bescheiden_verplicht", "1" if f.get("verplicht") else "0")
             zet_instelling("ontvangst_module", "1" if f.get("ontvangst") else "0")
+            zet_instelling("bescheiden_bevestiging", "1" if f.get("bevestiging") else "0")
             audit(f"stembescheiden: module {'aan' if f.get('module') else 'uit'}, verplicht {'ja' if f.get('verplicht') else 'nee'}, "
                   f"controle centrale locatie {'aan' if f.get('ontvangst') else 'uit'}")
         elif actie == "voorbeelden":

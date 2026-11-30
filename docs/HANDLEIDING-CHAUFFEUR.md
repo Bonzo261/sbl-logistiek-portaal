@@ -50,3 +50,6 @@ Is een opdracht die je nog niet had geaccepteerd naar een andere route verplaats
 | Je kunt niet inloggen | Meld je bij de coördinator of beheerder |
 
 Gebruik het portaal alleen voor je werk: de gegevens van stembureaus en voorzitters zijn vertrouwelijk.
+
+## E-mailadres van de voorzitter (optioneel)
+Als de beheerder dit heeft aangezet, kun je bij het invullen van de aantallen het e-mailadres van de voorzitter invullen. De voorzitter krijgt dan na **Opslaan en klaar** een bevestiging van wat je hebt meegenomen. Je mag het veld leeggelaten. Het adres wordt niet bewaard.

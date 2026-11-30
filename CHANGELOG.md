@@ -4,6 +4,7 @@ Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a 
 
 ## [Niet uitgebracht]
 ### Toegevoegd
+- Optionele ontvangstbevestiging per e-mail aan de voorzitter (Beheer → Stembescheiden): de chauffeur kan bij Klaar een e-mailadres invullen; de voorzitter krijgt een mail met de meegenomen aantallen. Het adres wordt alleen voor het verzenden gebruikt en niet opgeslagen of gelogd. Vereist ingestelde e-mail.
 - Beheer → Gebruikers: de rol van een gebruiker kan worden gewijzigd (bij chauffeur met route). Je eigen rol en die van de enige beheerder kunnen niet worden gewijzigd; de gebruiker moet daarna opnieuw inloggen.
 
 ## [1.1.0] – 2026-11-28

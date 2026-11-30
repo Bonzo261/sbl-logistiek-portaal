@@ -10,6 +10,9 @@
 <button type="button" class="grijs" data-d="-1" aria-label="Minder {{ x.naam }}" style="min-width:48px;min-height:48px;font-size:1.4rem">−</button>
 <input id="a_{{ bl.id }}_{{ x.id }}" name="a_{{ bl.id }}_{{ x.id }}" value="{{ x.waarde }}" inputmode="numeric" pattern="[0-9]*" maxlength="4" size="3" style="text-align:center;font-size:1.3rem;width:3.2em;min-height:48px">
 <button type="button" class="grijs" data-d="1" aria-label="Meer {{ x.naam }}" style="min-width:48px;min-height:48px;font-size:1.4rem">+</button></span></div>{% endfor %}</div>{% endfor %}
+{% if bevestiging and b.status == 'onderweg' %}<div class="kaart"><label for="voorzitter_email"><b>E-mailadres voorzitter</b> <span class="klein">(optioneel)</span></label>
+<input id="voorzitter_email" name="voorzitter_email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" maxlength="120" placeholder="voorzitter@voorbeeld.nl" style="width:100%">
+<p class="klein">De voorzitter krijgt na Klaar een ontvangstbevestiging met deze aantallen. Het adres wordt alleen daarvoor gebruikt en niet opgeslagen.</p></div>{% endif %}
 <div class="rij">
 {% if b.status == 'onderweg' %}<button name="actie" value="klaar" class="groen" style="min-height:52px;font-size:1.1rem">Opslaan en klaar</button>
 {% if not verplicht %}<button name="actie" value="overslaan" class="grijs" formnovalidate>Alleen klaar, zonder aantallen</button>{% endif %}
