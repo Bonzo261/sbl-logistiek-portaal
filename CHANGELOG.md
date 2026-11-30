@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Toegevoegd
+- De tekst van de ontvangstbevestiging is aan te passen (Beheer → Stembescheiden): onderwerp, tekst en gemeentenaam met invulvelden, testmail naar jezelf en herstel van de standaardtekst. De zin dat het adres niet is opgeslagen blijft altijd onderaan staan.
 
 ## [1.2.0] – 2026-11-30
 ### Toegevoegd

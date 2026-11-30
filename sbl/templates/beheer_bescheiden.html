@@ -8,6 +8,15 @@
 <label><input type="checkbox" name="bevestiging" value="1" {{ 'checked' if bevestiging }}> Ontvangstbevestiging mailen naar de voorzitter (optioneel veld voor de chauffeur bij Klaar){% if not mail_ingesteld %} <b class="rood">– e-mail is nog niet ingesteld (Beheer → Koppelingen)</b>{% endif %}</label>
 <button>Opslaan</button></form></div>
 
+{% if bevestiging %}<div class="kaart"><h2>Tekst van de ontvangstbevestiging</h2>
+<p class="klein">Gebruik de velden {% for v in b_velden %}<code>{{ '{' ~ v ~ '}' }}</code>{{ ', ' if not loop.last }}{% endfor %}; ze worden bij het versturen ingevuld. Onder de tekst staat altijd de vaste zin dat het adres niet is opgeslagen.</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>Onderwerp <input name="onderwerp" value="{{ b_onderwerp }}" maxlength="200" style="width:100%"></label>
+<label>Tekst <textarea name="tekst" rows="10" maxlength="3000" style="width:100%">{{ b_tekst }}</textarea></label>
+<label>Naam van de gemeente of organisatie (voor <code>{gemeente}</code>) <input name="gemeente" value="{{ b_gemeente }}" maxlength="200"></label>
+<p class="rij"><button name="actie" value="bevestiging_tekst">Opslaan</button>
+<button name="actie" value="bevestiging_test" class="grijs" formnovalidate>Testmail naar mezelf</button>
+<button name="actie" value="bevestiging_herstel" class="grijs" formnovalidate onclick="return confirm('Standaardtekst herstellen?')">Standaardtekst herstellen</button></p></form></div>{% endif %}
 <div class="kaart"><h2>Soorten stembescheiden</h2>
 <p class="klein">Bepaal zelf wat jullie gebruiken (bijvoorbeeld transportbox, tas of stembus). De categorie is voor later: het overdrachtsdocument telt per categorie.</p>
 {% if not soorten %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="voorbeelden"><button class="grijs">Voorbeelden toevoegen</button></form>{% endif %}
