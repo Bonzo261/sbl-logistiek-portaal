@@ -1153,3 +1153,33 @@ def test_migratie_rol_ontvanger_in_oude_database(tmp_path):
     con.execute("INSERT INTO gebruiker (naam, hash, rol) VALUES ('o','h','ontvanger')")
     assert con.execute("SELECT COUNT(*) FROM gebruiker").fetchone()[0] == 2
     assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+
+def test_rol_wijzigen(client):
+    import sqlite3
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
+    post(c, "/beheer/gebruikers/nieuw", {"naam": "tweede", "wachtwoord": "langwachtwoord2", "rol": "beheerder"}, "/beheer/gebruikers")
+    d = lambda: sqlite3.connect(c.application.config["DATABASE"])
+    uid = d().execute("SELECT id FROM gebruiker WHERE naam='tweede'").fetchone()[0]
+    mij = d().execute("SELECT id FROM gebruiker WHERE naam='admin'").fetchone()[0]
+    rol = lambda i: d().execute("SELECT rol, route_id FROM gebruiker WHERE id=?", (i,)).fetchone()
+    post(c, f"/beheer/gebruikers/{mij}/rol", {"rol": "ontvanger"}, "/beheer/gebruikers")
+    assert rol(mij)[0] == "beheerder"                       # eigen rol niet
+    post(c, f"/beheer/gebruikers/{uid}/rol", {"rol": "chauffeur"}, "/beheer/gebruikers")
+    assert rol(uid)[0] == "beheerder"                       # chauffeur zonder route kan niet
+    post(c, f"/beheer/gebruikers/{uid}/rol", {"rol": "chauffeur", "route_id": "2"}, "/beheer/gebruikers")
+    assert rol(uid) == ("chauffeur", 2)
+    post(c, f"/beheer/gebruikers/{uid}/rol", {"rol": "ontvanger", "route_id": "2"}, "/beheer/gebruikers")
+    assert rol(uid) == ("ontvanger", None)                  # route wordt losgekoppeld
+    post(c, f"/beheer/gebruikers/{uid}/rol", {"rol": "beheerder"}, "/beheer/gebruikers")
+    assert rol(uid)[0] == "beheerder"
+    post(c, f"/beheer/gebruikers/{uid}/rol", {"rol": "bestaatniet"}, "/beheer/gebruikers")
+    assert rol(uid)[0] == "beheerder"
+    # laatste beheerder kan niet worden gedegradeerd (via de tweede beheerder, terwijl de eerste de enige andere is)
+    k = c.application.test_client()
+    post(k, "/login", {"naam": "tweede", "wachtwoord": "langwachtwoord2"})
+    con = d(); con.execute("UPDATE gebruiker SET rol='coordinator' WHERE id=?", (mij,)); con.commit(); con.close()
+    post(k, f"/beheer/gebruikers/{mij}/rol", {"rol": "beheerder"}, "/beheer/gebruikers")
+    assert rol(mij)[0] == "beheerder"

@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Toegevoegd
+- Beheer → Gebruikers: de rol van een gebruiker kan worden gewijzigd (bij chauffeur met route). Je eigen rol en die van de enige beheerder kunnen niet worden gewijzigd; de gebruiker moet daarna opnieuw inloggen.
 
 ## [1.1.0] – 2026-11-28
 ### Toegevoegd
