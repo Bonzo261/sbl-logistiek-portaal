@@ -2,7 +2,7 @@
 import smtplib
 import ssl
 from email.message import EmailMessage
-from email.utils import formatdate, make_msgid
+from email.utils import formatdate, make_msgid, parseaddr
 
 BEVEILIGING = ("starttls", "ssl", "geen")
 
@@ -17,7 +17,10 @@ def stuur(cfg, aan, onderwerp, tekst):
         raise MailFout("Er is geen SMTP-server of afzenderadres ingesteld.")
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = cfg["van"], aan, onderwerp
-    msg["Date"], msg["Message-ID"] = formatdate(localtime=True), make_msgid()
+    # Message-ID op het domein van de afzender (niet op de willekeurige hostnaam van de container): spamfilters letten hierop
+    domein = parseaddr(cfg["van"])[1].rpartition("@")[2] or None
+    msg["Date"], msg["Message-ID"] = formatdate(localtime=True), make_msgid(domain=domein)
+    msg["Auto-Submitted"] = "auto-generated"  # automatisch bericht: geen automatische antwoorden terugsturen
     msg.set_content(tekst)
     poort = int(cfg.get("poort") or 587)
     bev = cfg.get("beveiliging") or "starttls"
