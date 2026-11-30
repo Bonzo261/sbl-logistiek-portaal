@@ -727,6 +727,7 @@ def create_app(config=None):
     BEVESTIGING_ONDERWERP = "Ontvangstbevestiging stembescheiden stembureau {nummer}"
     BEVESTIGING_TEKST = ("Geachte voorzitter van stembureau {nummer} ({naam}),\n\n"
                          "Op {datum} om {tijd} uur zijn de volgende stembescheiden van uw stembureau in ontvangst genomen:\n\n{aantallen}\n\n"
+                         "Klopt dit? Dan hoeft u niets te doen; deze e-mail is uw bevestiging.\n"
                          "Klopt dit niet? Neem dan direct contact op met de coordinator.\n\n"
                          "Met vriendelijke groet,\n{gemeente}")
     BEVESTIGING_VOET = ("\n\n--\nDit is een automatisch bericht. Uw e-mailadres is alleen gebruikt om deze bevestiging te versturen "
@@ -738,7 +739,12 @@ def create_app(config=None):
         return re.sub(r"\{(\w+)\}", lambda m: str(waarden[m.group(1)]) if m.group(1) in waarden else m.group(0), sjabloon)
 
     def bevestiging_bericht(nummer, naam, aantallen_tekst, tijdstip):
-        w = {"nummer": nummer, "naam": naam, "datum": tijdstip[:10], "tijd": tijdstip[11:16], "aantallen": aantallen_tekst,
+        maanden = ("januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december")
+        try:
+            datum = f"{int(tijdstip[8:10])} {maanden[int(tijdstip[5:7]) - 1]} {tijdstip[:4]}"
+        except (ValueError, IndexError):
+            datum = tijdstip[:10]
+        w = {"nummer": nummer, "naam": naam, "datum": datum, "tijd": tijdstip[11:16], "aantallen": aantallen_tekst,
              "gemeente": instelling("bevestiging_gemeente", "")}
         onderwerp = vul_in(instelling("bevestiging_onderwerp", "") or BEVESTIGING_ONDERWERP, w).replace("\n", " ").strip()[:200]
         tekst = vul_in(instelling("bevestiging_tekst", "") or BEVESTIGING_TEKST, w).rstrip() + BEVESTIGING_VOET
