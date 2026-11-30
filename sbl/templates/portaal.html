@@ -1,10 +1,13 @@
 {% extends "basis.html" %}
 {% block inhoud %}
+<details class="plus"><summary title="Stembureau toevoegen" aria-label="Stembureau toevoegen">+</summary>
+<form method="post" action="{{ url_for('bericht_handmatig') }}" class="rij"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<input name="nummer" inputmode="numeric" pattern="[0-9]*" maxlength="9" placeholder="Stembureaunummer" required aria-label="Stembureaunummer" style="width:11rem"><button class="grijs">Toevoegen</button></form></details>
 <div id="lijsten">
 <h2>Nieuw ({{ nieuw|length }})</h2>
 {% for b in nieuw %}<div class="kaart">
  {% if b.sb_nummer %}<strong>Stembureau {{ b.sb_nummer }} – {{ b.sb_naam }}</strong><br>{{ b.adres }}<br>
- <span class="klein">Voorzitter: {{ b.telefoon }} · ontvangen {{ b.ontvangen[11:16] }}</span>
+ <span class="klein">{% if telefoon_tonen %}Voorzitter: {{ b.telefoon }} · {% endif %}ontvangen {{ b.ontvangen[11:16] }}</span>
  {% else %}<strong>Onbekend bericht: “{{ b.tekst }}”</strong><br><span class="klein">Geen stembureau herkend · {{ b.ontvangen[11:16] }}</span>{% endif %}
  <form method="post" action="{{ url_for('bericht_route', bid=b.id) }}" class="rij">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">

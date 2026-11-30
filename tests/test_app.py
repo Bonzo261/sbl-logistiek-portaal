@@ -1273,3 +1273,25 @@ def test_ontvangstbevestiging_tekst_aanpassen(client, monkeypatch):
     # herstellen
     post(c, "/beheer/bescheiden", {"actie": "bevestiging_herstel"}, "/beheer/bescheiden")
     assert "Geachte voorzitter" in c.get("/beheer/bescheiden").get_data(as_text=True)
+
+
+def test_handmatig_toevoegen_en_telefoon_verbergen(client):
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "7", "naam": "School Z", "adres": "Straat 1", "telefoon": "0612345678", "route_id": "1"}, "/beheer/stembureaus")
+    pagina = c.get("/portaal").get_data(as_text=True)
+    assert 'class="plus"' in pagina and "School Z" not in pagina
+    post(c, "/bericht/nieuw", {"nummer": "7"}, "/portaal")
+    pagina = c.get("/portaal").get_data(as_text=True)
+    assert "School Z" in pagina and "0612345678" in pagina
+    post(c, "/bericht/nieuw", {"nummer": "999"}, "/portaal")
+    assert "Onbekend bericht" in c.get("/portaal").get_data(as_text=True)
+    post(c, "/bericht/nieuw", {"nummer": "abc"}, "/portaal")
+    assert c.get("/portaal").get_data(as_text=True).count("Onbekend bericht") == 1
+    # telefoonnummers verbergen
+    post(c, "/beheer/telefoon", {}, "/beheer/stembureaus")
+    assert "0612345678" not in c.get("/portaal").get_data(as_text=True)
+    assert "0612345678" not in c.get("/beheer/stembureaus").get_data(as_text=True)
+    post(c, "/beheer/telefoon", {"telefoon_tonen": "1"}, "/beheer/stembureaus")
+    assert "0612345678" in c.get("/portaal").get_data(as_text=True)

@@ -50,3 +50,9 @@ td,th{padding:.45rem .6rem;border-bottom:1px solid #edf1f8;text-align:left}tr:la
 .tabs a{padding:.5rem .8rem;text-decoration:none;color:var(--marine,#0b2a5b);border-radius:.4rem .4rem 0 0}
 .tabs a:hover{background:rgba(11,42,91,.08)}
 .tabs a.actief{background:var(--marine,#0b2a5b);color:#fff}
+
+details.plus{margin:0 0 .5rem;text-align:right}
+details.plus summary{display:inline-block;list-style:none;cursor:pointer;width:2rem;height:2rem;line-height:1.9rem;text-align:center;border-radius:50%;border:1px solid #c5ccd8;color:#6b7686;font-size:1.3rem;opacity:.7}
+details.plus summary::-webkit-details-marker{display:none}
+details.plus summary:hover,details.plus[open] summary{opacity:1;background:rgba(11,42,91,.08)}
+details.plus form{justify-content:flex-end;margin-top:.4rem}

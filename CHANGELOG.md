@@ -3,6 +3,9 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Toegevoegd
+- Portaal: een kleine **+** om een stembureau handmatig toe te voegen met alleen het nummer (bijvoorbeeld na een telefoontje). Een onbekend nummer komt als onbekend bericht in de lijst.
+- Beheer → Stembureaus: optie om de telefoonnummers van voorzitters niet te tonen (portaal, lijsten en importvoorbeeld). De knop *Bel voorzitter* bij de chauffeur blijft werken.
 ### Gewijzigd
 - E-mail: het bericht-ID gebruikt nu het domein van het afzenderadres en de mail is gemarkeerd als automatisch bericht; dit verkleint de kans op spam. De installatiehandleiding beschrijft wat te controleren bij mail die in de spam belandt.
 ### Toegevoegd
