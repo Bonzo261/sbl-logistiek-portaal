@@ -148,21 +148,39 @@ def create_app(config=None):
 
     app.jinja_env.globals["csrf_token"] = csrf_token
 
+    def dagwissel_uur():
+        try:
+            return max(0, min(12, int(instelling("dagwissel_uur", "4"))))
+        except ValueError:
+            return 4
+
+    def werkdag(waarde):
+        """De dag waartoe een tijdstip hoort. Een verkiezingsdag kan na middernacht doorlopen: de dag wisselt pas om
+        4 uur 's nachts (instelling 'dagwissel_uur'), zodat 00:30 nog bij de dag ervoor hoort."""
+        w = waarde or ""
+        if len(w) < 16:
+            return ""
+        try:
+            uur = dagwissel_uur()
+            return (datetime.strptime(w[:16], "%Y-%m-%d %H:%M") - timedelta(hours=uur)).strftime("%Y-%m-%d")
+        except ValueError:
+            return w[:10]
+
     @app.template_filter("tijdstip")
     def tijdstip(waarde):
-        """'2026-12-01 10:42:00' → '10:42' voor vandaag, 'gisteren 10:42' of '30-11 10:42' voor eerdere dagen."""
-        w = (waarde or "")
+        """Alleen de tijd voor berichten van de huidige dag; 'gisteren 21:14' of '30-11 21:14' voor eerdere dagen."""
+        w = waarde or ""
         if len(w) < 16:
             return w
-        vandaag = nu(app)[:10]
-        if w[:10] == vandaag:
+        dag, vandaag = werkdag(w), werkdag(nu(app))
+        if dag == vandaag:
             return w[11:16]
         try:
             gisteren = (datetime.strptime(vandaag, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
         except ValueError:
             gisteren = ""
-        dag = "gisteren" if w[:10] == gisteren else f"{w[8:10]}-{w[5:7]}"
-        return f"{dag} {w[11:16]}"
+        label = "gisteren" if dag == gisteren else f"{dag[8:10]}-{dag[5:7]}"
+        return f"{label} {w[11:16]}"
 
     @app.before_request
     def csrf_controle():
@@ -760,7 +778,7 @@ def create_app(config=None):
     @rol_vereist("beheerder", "coordinator")
     def stembescheiden_overzicht():
         regels = huidige_regels()
-        r = rapport.maak_rapport([dict(x) for x in regels])
+        r = rapport.maak_rapport([dict(x) for x in regels], dagwissel=dagwissel_uur())
         zonder = request.args.get("zonder") == "1"
         klaar = [x for x in regels if x["status"] == "klaar"]
         rijen = [x for x in reversed(klaar) if not (zonder and x["bescheiden"])]
@@ -1229,7 +1247,7 @@ def create_app(config=None):
     @rol_vereist("beheerder", "coordinator")
     def routes_overzicht():
         rows = db().execute("SELECT * FROM route ORDER BY r.nummer".replace("r.", "")).fetchall()
-        vandaag = nu(app)[:10]
+        vandaag = werkdag(nu(app))
         data = {r["id"]: {"nummer": r["nummer"], "id": r["id"], "wacht": [], "onderweg": [], "klaar": []} for r in rows}
         for b in db().execute("""SELECT b.route_id, b.status, b.klaar_op, s.nummer FROM bericht b
                                  LEFT JOIN stembureau s ON s.id=b.stembureau_id
@@ -1243,7 +1261,7 @@ def create_app(config=None):
                 d["wacht"].append(nr)
             elif b["status"] == "onderweg":
                 d["onderweg"].append(nr)
-            elif (b["klaar_op"] or "")[:10] == vandaag:
+            elif werkdag(b["klaar_op"]) == vandaag:
                 d["klaar"].append(nr)
         rows = list(data.values())
         nieuw = db().execute("SELECT COUNT(*) c FROM bericht WHERE status='nieuw'").fetchone()["c"]
@@ -1726,7 +1744,7 @@ def create_app(config=None):
         if vid == "huidig":
             regels = huidige_regels()
             eerste = min((r["ontvangen"] for r in regels if r["ontvangen"]), default=None)
-            return "Huidige gegevens", rapport.maak_rapport(regels, storingen_sinds(eerste))
+            return "Huidige gegevens", rapport.maak_rapport(regels, storingen_sinds(eerste), dagwissel_uur())
         v = db().execute("SELECT * FROM verkiezing WHERE id=?", (vid,)).fetchone() if str(vid).isdigit() else None
         if not v:
             return None
@@ -1738,7 +1756,7 @@ def create_app(config=None):
             besch.setdefault(x["regel_id"], []).append(dict(x))
         for r in regels:
             r["bescheiden"] = besch.get(r["regel_id"], [])
-        return f"{v['naam']} ({v['datum']})", rapport.maak_rapport(regels, v["storingen"])
+        return f"{v['naam']} ({v['datum']})", rapport.maak_rapport(regels, v["storingen"], dagwissel_uur())
 
     @app.get("/rapportage")
     @rol_vereist("beheerder", "coordinator")
@@ -2037,8 +2055,10 @@ def create_app(config=None):
             elif wacht_min >= drempel_acc and niveau != "rood":
                 niveau = "oranje"
             routes_uit.append({"nummer": r["nummer"], "open": items, "langste": langste, "niveau": niveau})
-        vandaag = nu(app)[:10]
-        klaar = db().execute("SELECT COUNT(*) c FROM bericht WHERE status='klaar' AND substr(klaar_op,1,10)=?", (vandaag,)).fetchone()["c"]
+        vandaag = werkdag(nu(app))
+        klaar = sum(1 for r in db().execute("SELECT klaar_op FROM bericht WHERE status='klaar' AND klaar_op>=?",
+                                           ((datetime.now(ZoneInfo(app.config["TIJDZONE"])) - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S"),))
+                    if werkdag(r["klaar_op"]) == vandaag)
         nieuwste = db().execute("SELECT COALESCE(MAX(id),0) m FROM bericht").fetchone()["m"]
         return {"tijd": nu(app)[11:16], "storing": gateway_storing(), "nieuw": nieuw, "nieuwste": nieuwste,
                 "geluid": instelling("geluid_nieuw", "1") == "1", "routes": routes_uit,

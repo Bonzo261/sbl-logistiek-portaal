@@ -59,3 +59,6 @@ Staat de controle op de centrale locatie aan, dan heb je in het menu ook **Ontva
 
 ## Een stembureau handmatig toevoegen
 Boven de lijst op het portaal staat een kleine **+**. Tik erop, vul het stembureaunummer in en kies *Toevoegen*: er komt een nieuwe opdracht, alsof het bericht per sms binnenkwam. Staat het nummer niet in de stembureaus, dan verschijnt het als onbekend bericht.
+
+## Tijden en dagen
+Bij berichten van een eerdere dag staat de dag erbij ("gisteren 21:14"). Een dag loopt tot 4 uur 's nachts: een bericht van 00:30 hoort nog bij dezelfde verkiezingsdag en de teller "klaar vandaag" telt dan gewoon door.
