@@ -9,7 +9,7 @@ import threading
 import time
 import urllib.request
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 from zoneinfo import ZoneInfo
 
@@ -147,6 +147,22 @@ def create_app(config=None):
         return session["csrf"]
 
     app.jinja_env.globals["csrf_token"] = csrf_token
+
+    @app.template_filter("tijdstip")
+    def tijdstip(waarde):
+        """'2026-12-01 10:42:00' → '10:42' voor vandaag, 'gisteren 10:42' of '30-11 10:42' voor eerdere dagen."""
+        w = (waarde or "")
+        if len(w) < 16:
+            return w
+        vandaag = nu(app)[:10]
+        if w[:10] == vandaag:
+            return w[11:16]
+        try:
+            gisteren = (datetime.strptime(vandaag, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+        except ValueError:
+            gisteren = ""
+        dag = "gisteren" if w[:10] == gisteren else f"{w[8:10]}-{w[5:7]}"
+        return f"{dag} {w[11:16]}"
 
     @app.before_request
     def csrf_controle():

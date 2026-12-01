@@ -1363,3 +1363,15 @@ def test_api_afzenderfilter(client):
     assert anon.post(f"/api/v1/berichten/url?sender='s-Hertogenbosch&receiver={sl}&content=5").status_code == 201
     post(c, "/beheer/api-sleutel", {"actie": "afzender", "afzender": ""}, "/beheer/koppelingen")
     assert anon.post(f"/api/v1/berichten/url?sender=x&receiver={sl}&content=5").status_code == 201
+
+
+def test_tijdstip_filter_met_datum(client):
+    from datetime import datetime, timedelta
+    f = client.application.jinja_env.filters["tijdstip"]
+    from sbl.app import nu
+    vandaag = nu(client.application)[:10]
+    gisteren = (datetime.strptime(vandaag, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+    assert f(f"{vandaag} 10:42:00") == "10:42"
+    assert f(f"{gisteren} 21:14:00") == "gisteren 21:14"
+    assert f("2020-03-05 08:01:00") == "05-03 08:01"
+    assert f("") == "" and f(None) == ""
