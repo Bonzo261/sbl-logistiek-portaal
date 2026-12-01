@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Toegevoegd
+- Koppeling voor leveranciers die alleen een sms-gateway-achtig verzoek kunnen sturen: `POST /api/v1/sms?sender=…&receiver=<API-sleutel>&content=<stembureaunummer>`, met dezelfde API-sleutel als de bestaande leveranciers-API.
 
 ## [1.3.0] – 2026-11-30
 ### Toegevoegd

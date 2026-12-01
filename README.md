@@ -96,7 +96,15 @@ Content-Type: application/json
 
 {"stembureau": 12}                      of  {"tekst": "12"}
 ```
-Antwoord `201`: `{"ok": true, "id": 57, "herkend": true, "stembureau": {"nummer": 12, "naam": "School A"}}`. Een onbekend nummer geeft `herkend: false`; het bericht komt dan als niet herkend binnen. Foutcodes: `400` ongeldige invoer, `403` onjuiste of ontbrekende sleutel, `429` te veel foute pogingen vanaf één IP-adres. Zet de sleutel nooit in de URL, zodat hij niet in logs terechtkomt.
+Antwoord `201`: `{"ok": true, "id": 57, "herkend": true, "stembureau": {"nummer": 12, "naam": "School A"}}`. Een onbekend nummer geeft `herkend: false`; het bericht komt dan als niet herkend binnen. Foutcodes: `400` ongeldige invoer, `403` onjuiste of ontbrekende sleutel, `429` te veel foute pogingen vanaf één IP-adres. Zet de sleutel bij voorkeur nooit in de URL, zodat hij niet in logs terechtkomt.
+
+### Alternatief: parameters in de URL
+Sommige systemen kunnen alleen een verzoek in het formaat van een sms-gateway sturen, zonder header of JSON. Daarvoor is er:
+
+```
+POST /api/v1/sms?sender=<afzender>&receiver=<API-sleutel>&content=<stembureaunummer>
+```
+Dit gebruikt dezelfde API-sleutel (`receiver`) als de koppeling hierboven en dus niet de sleutel van de eigen sms-gateway. `sender` wordt niet gebruikt. Antwoord `201` met `{"ok": true, "id": 57, "herkend": true}`; verder dezelfde foutcodes, plus `400` als `content` ontbreekt. Omdat de sleutel hier in de URL staat, kan hij in logs van de webserver of proxy terechtkomen; gebruik dit alleen als de leverancier niets anders kan sturen.
 
 ## Import
 Kopregel verplicht. Herkende kolommen: `nummer` (of `sbNummers`), `naam` (of `locatie`), `adres` (of `straat`/`huisnummer`/`toevoeging`/`postcode`/`plaats`), `telefoon`, `route`. Een weggevallen voorloopnul in een telefoonnummer wordt hersteld. Bestaande stembureaus worden bijgewerkt; optioneel kun je eerst alles wissen.

@@ -1326,3 +1326,22 @@ def test_nieuwe_gebruiker_met_verplichte_2fa_en_wachtwoordwijziging(client, rol)
     r = k.post("/account/wachtwoord", data={"huidig": "tijdelijkww123", "nieuw": "heelnieuwww123", "nieuw2": "heelnieuwww123",
                                             "csrf": token(k, "/account/nieuw-wachtwoord")}, follow_redirects=True)
     assert r.status_code == 200 and "2fa" in r.get_data(as_text=True).lower()  # daarna: 2FA instellen
+
+
+def test_api_v1_sms_formaat_van_leverancier(client):
+    import sqlite3
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "12", "naam": "School", "adres": "x", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
+    assert c.post("/api/v1/sms?sender=sbm&receiver=x&content=12").status_code == 403       # koppeling uit
+    post(c, "/beheer/api-sleutel", {"actie": "nieuw"}, "/beheer/koppelingen")
+    sl = sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT value FROM instelling WHERE key='api_sleutel'").fetchone()[0]
+    anon = c.application.test_client()
+    assert anon.post(f"/api/v1/sms?sender=sbm&receiver=fout&content=12").status_code == 403
+    sms_sleutel = sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT value FROM instelling WHERE key='sms_sleutel'").fetchone()[0]
+    assert anon.post(f"/api/v1/sms?sender=sbm&receiver={sms_sleutel}&content=12").status_code == 403  # gateway-sleutel werkt hier niet
+    r = anon.post(f"/api/v1/sms?sender=sbm&receiver={sl}&content=12")
+    assert r.status_code == 201 and r.get_json()["herkend"] is True
+    assert anon.post(f"/api/v1/sms?sender=sbm&receiver={sl}&content=").status_code == 400
+    assert "School" in c.get("/portaal").get_data(as_text=True)
