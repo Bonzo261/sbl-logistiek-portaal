@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Gewijzigd
+- De kaart voor de softwareleverancier toont nu in de eerste plaats de URL en de API-key om in te vullen (met kopieerknop); de technische uitleg staat uitklapbaar. Optioneel afzenderfilter voor de aanlevering met parameters in de URL.
 ### Toegevoegd
 - Koppeling voor leveranciers die alleen een sms-gateway-achtig verzoek kunnen sturen: `POST /api/v1/berichten/url?sender=…&receiver=<API-sleutel>&content=<stembureaunummer>`, met dezelfde API-sleutel als de bestaande leveranciers-API.
 

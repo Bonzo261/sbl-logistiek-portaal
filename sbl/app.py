@@ -518,6 +518,9 @@ def create_app(config=None):
         POST /api/v1/berichten/url?sender=<afzender>&receiver=<API-sleutel>&content=<stembureaunummer>
         Gebruikt dezelfde API-sleutel als /api/v1/berichten (los van de sleutel van de eigen sms-gateway)."""
         api_sleutel_controle(instelling("api_sleutel"), request.args.get("receiver", ""))
+        verwacht = re.sub(r"[^a-z0-9]", "", instelling("api_afzender").lower())
+        if verwacht and re.sub(r"[^a-z0-9]", "", request.args.get("sender", "").lower()) != verwacht:
+            return jsonify(ok=False, fout="Onbekende afzender"), 403
         tekst = request.args.get("content", "").strip()[:500]
         if not tekst:
             return jsonify(ok=False, fout="Geef 'content' mee (het stembureaunummer)"), 400
@@ -1249,7 +1252,7 @@ def create_app(config=None):
     @rol_vereist("beheerder")
     def beheer_koppelingen():
         return render_template("beheer_koppelingen.html", actief="koppelingen",
-                               gateway=gateway_status(), api_sleutel=instelling("api_sleutel"),
+                               gateway=gateway_status(), api_sleutel=instelling("api_sleutel"), api_afzender=instelling("api_afzender"),
                                sleutel=instelling("sms_sleutel"), storing_s=instelling("storing_seconden", "600"),
                                notificatie_url=instelling("notificatie_url"),
                                mail=mail_config(), mail_via_env=bool(os.environ.get("SBL_SMTP_HOST")),
@@ -1289,6 +1292,10 @@ def create_app(config=None):
             zet_instelling("api_sleutel", "")
             audit("api-sleutel (leverancier) ingetrokken")
             flash("API-koppeling uitgezet.")
+        elif actie == "afzender":
+            zet_instelling("api_afzender", request.form.get("afzender", "").strip()[:80])
+            audit("api: afzender ingesteld" if request.form.get("afzender", "").strip() else "api: afzenderfilter uitgezet")
+            flash("Afzender opgeslagen.")
         return redirect(url_for("beheer_koppelingen"))
 
     @app.post("/beheer/instellingen")

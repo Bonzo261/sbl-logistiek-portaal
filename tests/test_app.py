@@ -1345,3 +1345,21 @@ def test_api_v1_berichten_url_formaat_van_leverancier(client):
     assert r.status_code == 201 and r.get_json()["herkend"] is True
     assert anon.post(f"/api/v1/berichten/url?sender=sbm&receiver={sl}&content=").status_code == 400
     assert "School" in c.get("/portaal").get_data(as_text=True)
+
+
+def test_api_afzenderfilter(client):
+    import sqlite3
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/api-sleutel", {"actie": "nieuw"}, "/beheer/koppelingen")
+    sl = sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT value FROM instelling WHERE key='api_sleutel'").fetchone()[0]
+    pagina = c.get("/beheer/koppelingen").get_data(as_text=True)
+    assert "api/v1/berichten/url</code>" in pagina and sl in pagina
+    anon = c.application.test_client()
+    assert anon.post(f"/api/v1/berichten/url?sender=wie-dan-ook&receiver={sl}&content=5").status_code == 201  # geen filter
+    post(c, "/beheer/api-sleutel", {"actie": "afzender", "afzender": "s-hertogenbosch"}, "/beheer/koppelingen")
+    assert anon.post(f"/api/v1/berichten/url?sender=anders&receiver={sl}&content=5").status_code == 403
+    assert anon.post(f"/api/v1/berichten/url?receiver={sl}&content=5").status_code == 403
+    assert anon.post(f"/api/v1/berichten/url?sender='s-Hertogenbosch&receiver={sl}&content=5").status_code == 201
+    post(c, "/beheer/api-sleutel", {"actie": "afzender", "afzender": ""}, "/beheer/koppelingen")
+    assert anon.post(f"/api/v1/berichten/url?sender=x&receiver={sl}&content=5").status_code == 201
