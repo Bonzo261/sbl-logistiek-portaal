@@ -4,7 +4,7 @@ Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a 
 
 ## [Niet uitgebracht]
 ### Gewijzigd
-- Tijden in het portaal, op de routepagina en in de overzichten tonen bij berichten van een eerdere dag ook de dag ("gisteren 21:14" of "30-11 21:14"); berichten van vandaag blijven alleen de tijd tonen.
+- Tijden in het portaal, op de routepagina en in de overzichten tonen bij berichten van een eerdere dag ook de dag ("gisteren 21:14" of "30-11 21:14"); berichten van vandaag blijven alleen de tijd tonen. Een dag wisselt pas om 4 uur 's nachts, omdat een verkiezingsdag na middernacht kan doorlopen: 00:30 hoort nog bij de dag ervoor. Dit geldt ook voor de teller "klaar vandaag" op het scherm en de routepagina, en in de rapportage staan de uren nu chronologisch vanaf 4 uur (dus 22, 23, 0, 1…).
 
 ## [1.4.0] – 2026-12-01
 ### Toegevoegd

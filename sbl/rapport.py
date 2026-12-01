@@ -78,7 +78,7 @@ def _bescheiden(regels):
     }
 
 
-def maak_rapport(regels, storingen=0):
+def maak_rapport(regels, storingen=0, dagwissel=4):
     for r in regels:
         r["_wacht"] = _sec(r.get("ontvangen"), r.get("toegewezen"))
         r["_accept"] = _sec(r.get("toegewezen"), r.get("geaccepteerd"))
@@ -111,7 +111,7 @@ def maak_rapport(regels, storingen=0):
                   "rit": _stat([r["_rit"] for r in rs])} for n, rs in sorted(routes.items())]
 
     uren = []
-    for u in range(24):
+    for u in [(dagwissel + i) % 24 for i in range(24)]:  # chronologisch vanaf de dagwissel, zodat de uren na middernacht achteraan staan
         o = sum(1 for r in regels if (_t(r.get("ontvangen")) or datetime.min).hour == u and r.get("ontvangen"))
         k = sum(1 for r in regels if r.get("klaar") and (_t(r["klaar"]) or datetime.min).hour == u)
         uren.append({"uur": u, "ontvangen": o, "klaar": k})
