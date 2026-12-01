@@ -10,7 +10,7 @@
 <p class="klein">{{ aantal_klaar }} afgerond{% if b %}, {{ b.klaar_zonder }} zonder aantallen{% endif %}.
 {% if zonder %}<a href="{{ url_for('stembescheiden_overzicht') }}">Toon alle</a>{% else %}<a href="{{ url_for('stembescheiden_overzicht', zonder=1) }}">Toon alleen zonder aantallen</a>{% endif %}</p>
 <table><tr><th>Stembureau</th><th>Route</th><th>Klaar</th><th>Aantallen</th><th></th></tr>
-{% for x in rijen %}<tr><td>{{ x.nummer or '?' }} – {{ x.naam }}</td><td>{{ x.route_nummer or '–' }}</td><td>{{ (x.klaar or '')[11:16] }}</td>
+{% for x in rijen %}<tr><td>{{ x.nummer or '?' }} – {{ x.naam }}</td><td>{{ x.route_nummer or '–' }}</td><td>{{ (x.klaar or '')|tijdstip }}</td>
 <td>{{ samenvat(x.bescheiden) or '–' }}</td><td><a href="{{ url_for('bericht_bescheiden', bid=x.bericht_id) }}">{{ 'Wijzigen' if x.bescheiden else 'Invullen' }}</a></td></tr>
 {% else %}<tr><td colspan="5">Geen opdrachten.</td></tr>{% endfor %}</table></div>
 {% if gebruiker.rol == 'beheerder' %}<p><a class="knop grijs" href="{{ url_for('beheer_bescheiden') }}">Instellingen</a></p>{% endif %}{% endblock %}

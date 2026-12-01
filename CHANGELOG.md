@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Gewijzigd
+- Tijden in het portaal, op de routepagina en in de overzichten tonen bij berichten van een eerdere dag ook de dag ("gisteren 21:14" of "30-11 21:14"); berichten van vandaag blijven alleen de tijd tonen.
 
 ## [1.4.0] – 2026-12-01
 ### Toegevoegd

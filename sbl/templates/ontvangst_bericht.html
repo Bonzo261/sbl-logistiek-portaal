@@ -14,7 +14,7 @@
 <div class="rij" style="margin-top:.8rem"><button name="actie" value="opslaan" class="groen" style="min-height:52px;font-size:1.1rem">Opslaan</button>
 <button name="actie" value="niets" class="rood" formnovalidate>Niets ontvangen</button>
 {% if bestaand %}<button name="actie" value="ongedaan" class="grijs" formnovalidate>Ontvangst ongedaan maken</button>{% endif %}</div>
-{% if bestaand %}<p class="klein">Vastgelegd door {{ bestaand.door }} om {{ bestaand.ontvangen_op[11:16] }}.</p>{% endif %}
+{% if bestaand %}<p class="klein">Vastgelegd door {{ bestaand.door }} om {{ bestaand.ontvangen_op|tijdstip }}.</p>{% endif %}
 </form>
 <script>
 document.querySelectorAll('.teller button').forEach(function(k){k.addEventListener('click',function(){
