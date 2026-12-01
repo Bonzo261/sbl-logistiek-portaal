@@ -17,18 +17,24 @@ Heartbeat (GET of POST): <code>{{ request.url_root }}api/heartbeat?sleutel={{ sl
 <label><input type="radio" name="sleutel_modus" value="eigen"> zelf invullen <input name="eigen_sleutel" placeholder="bijv. test123" maxlength="64" size="20"></label>
 <p class="klein" style="flex-basis:100%;border-left:4px solid var(--oranje);padding-left:8px"><b>Waarschuwing:</b> een zelfgekozen sleutel is makkelijk te raden. Iedereen die hem kent kan nepberichten naar het portaal sturen. Gebruik dit alleen om te testen en genereer daarna weer een veilige sleutel.</p></fieldset>
 <button>Opslaan</button></form></div>
-<div class="kaart"><h2>Koppeling voor een softwareleverancier (API)</h2>
-<p class="klein">Los van de sms-gateway, met een eigen sleutel die je kunt intrekken zonder de gateway aan te passen. De leverancier stuurt een <code>POST</code> met JSON naar:<br><code>{{ request.url_root }}api/v1/berichten</code></p>
-{% if api_sleutel %}<p><b>API-sleutel:</b> <code style="word-break:break-all">{{ api_sleutel }}</code></p>
-<p class="klein">Meesturen in de header <code>Authorization: Bearer &lt;sleutel&gt;</code> (of <code>X-API-Key</code>). Zet de sleutel nooit in de URL.<br>
-Voorbeeld:<br><code style="word-break:break-all">curl -X POST {{ request.url_root }}api/v1/berichten -H "Authorization: Bearer {{ api_sleutel }}" -H "Content-Type: application/json" -d '{"stembureau": 12}'</code><br>
-Velden: <code>stembureau</code> (nummer) en/of <code>tekst</code>. Antwoord: <code>{"ok":true,"id":…,"herkend":true,"stembureau":{"nummer":…,"naam":…}}</code>.</p>
-<p class="klein"><b>Alternatief voor systemen die geen header of JSON kunnen sturen</b> (zoals een sms-gateway-koppeling): zelfde sleutel, maar dan in de URL, die ook in logboeken van de webserver kan terechtkomen.<br>
-<code style="word-break:break-all">POST {{ request.url_root }}api/v1/berichten/url?sender=&lt;afzender&gt;&amp;receiver={{ api_sleutel }}&amp;content=&lt;stembureaunummer&gt;</code></p>
-{% else %}<p class="klein">Staat uit: zonder sleutel wordt elk verzoek geweigerd.</p>{% endif %}
+<div class="kaart"><h2>Koppeling voor een softwareleverancier</h2>
+{% if api_sleutel %}<p class="klein">Vul dit in bij de leverancier. De leverancier voegt zelf de rest toe.</p>
+<table class="gegevens"><tr><th>URL</th><td><code id="api-url" style="word-break:break-all">{{ request.url_root }}api/v1/berichten/url</code></td><td><button type="button" class="grijs" data-kopieer="api-url">Kopieer</button></td></tr>
+<tr><th>API-key</th><td><code id="api-key" style="word-break:break-all">{{ api_sleutel }}</code></td><td><button type="button" class="grijs" data-kopieer="api-key">Kopieer</button></td></tr></table>
+<form method="post" action="{{ url_for('beheer_api_sleutel') }}" class="rij" style="margin-top:.6rem"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>Afzender (optioneel) <input name="afzender" value="{{ api_afzender }}" maxlength="80" placeholder="bijvoorbeeld de naam van je gemeente"></label>
+<button name="actie" value="afzender" class="grijs">Opslaan</button>
+<span class="klein" style="flex-basis:100%">Ingevuld: alleen berichten met deze afzender worden aangenomen (hoofdletters en leestekens maken niet uit). Leeg: elke afzender is goed, mits de API-key klopt.</span></form>
+<details style="margin-top:.6rem"><summary class="klein">Technische uitleg en test</summary>
+<p class="klein">De leverancier stuurt: <code style="word-break:break-all">POST {{ request.url_root }}api/v1/berichten/url?sender=&lt;afzender&gt;&amp;receiver=&lt;API-key&gt;&amp;content=&lt;stembureaunummer&gt;</code><br>
+Test: <code style="word-break:break-all">curl -i -X POST "{{ request.url_root }}api/v1/berichten/url?sender=test&amp;receiver={{ api_sleutel }}&amp;content=12"</code> geeft <code>201</code>. De API-key staat hier in de URL en kan in logs van de webserver terechtkomen.</p>
+<p class="klein">Liever met een header en JSON: <code style="word-break:break-all">curl -X POST {{ request.url_root }}api/v1/berichten -H "Authorization: Bearer &lt;API-key&gt;" -H "Content-Type: application/json" -d '{"stembureau": 12}'</code>. Velden: <code>stembureau</code> (nummer) en/of <code>tekst</code>.</p></details>
+{% else %}<p class="klein">Staat uit: zonder API-key wordt elk verzoek geweigerd. Een eigen sleutel die je kunt intrekken zonder de sms-gateway aan te passen.</p>{% endif %}
 <form method="post" action="{{ url_for('beheer_api_sleutel') }}" class="rij"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<button name="actie" value="nieuw" class="grijs">{{ 'Nieuwe sleutel genereren' if api_sleutel else 'API-koppeling aanzetten' }}</button>
-{% if api_sleutel %}<button name="actie" value="uit" class="rood">Uitzetten</button>{% endif %}</form></div>
+<button name="actie" value="nieuw" class="grijs">{{ 'Nieuwe sleutel genereren' if api_sleutel else 'Koppeling aanzetten' }}</button>
+{% if api_sleutel %}<button name="actie" value="uit" class="rood">Uitzetten</button>{% endif %}</form>
+<script>document.querySelectorAll('[data-kopieer]').forEach(function(b){b.addEventListener('click',function(){var t=document.getElementById(b.dataset.kopieer).textContent.trim();
+(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='Gekopieerd'},function(){var r=document.createRange();r.selectNodeContents(document.getElementById(b.dataset.kopieer));var s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Geselecteerd'});});});</script></div>
 <div class="kaart"><h2>Overzichtsscherm (wand)</h2>
 <p class="klein">Open <a href="{{ url_for('scherm') }}">/scherm</a> op een groot scherm. Ingelogd als coördinator of beheerder werkt het meteen. Voor een scherm dat niet ingelogd hoeft te zijn kun je een geheime link aanmaken; die toont alleen stembureaunummers, namen en wachttijden (geen adressen of telefoonnummers). Wie de link heeft, kan meekijken: deel hem niet en trek hem in als hij uitlekt.</p>
 {% if scherm_sleutel %}<p><code style="word-break:break-all">{{ request.url_root }}scherm?sleutel={{ scherm_sleutel }}</code></p>{% endif %}
