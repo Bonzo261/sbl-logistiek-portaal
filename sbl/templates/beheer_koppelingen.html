@@ -24,7 +24,7 @@ Heartbeat (GET of POST): <code>{{ request.url_root }}api/heartbeat?sleutel={{ sl
 Voorbeeld:<br><code style="word-break:break-all">curl -X POST {{ request.url_root }}api/v1/berichten -H "Authorization: Bearer {{ api_sleutel }}" -H "Content-Type: application/json" -d '{"stembureau": 12}'</code><br>
 Velden: <code>stembureau</code> (nummer) en/of <code>tekst</code>. Antwoord: <code>{"ok":true,"id":…,"herkend":true,"stembureau":{"nummer":…,"naam":…}}</code>.</p>
 <p class="klein"><b>Alternatief voor systemen die geen header of JSON kunnen sturen</b> (zoals een sms-gateway-koppeling): zelfde sleutel, maar dan in de URL, die ook in logboeken van de webserver kan terechtkomen.<br>
-<code style="word-break:break-all">POST {{ request.url_root }}api/v1/sms?sender=&lt;afzender&gt;&amp;receiver={{ api_sleutel }}&amp;content=&lt;stembureaunummer&gt;</code></p>
+<code style="word-break:break-all">POST {{ request.url_root }}api/v1/berichten/url?sender=&lt;afzender&gt;&amp;receiver={{ api_sleutel }}&amp;content=&lt;stembureaunummer&gt;</code></p>
 {% else %}<p class="klein">Staat uit: zonder sleutel wordt elk verzoek geweigerd.</p>{% endif %}
 <form method="post" action="{{ url_for('beheer_api_sleutel') }}" class="rij"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
 <button name="actie" value="nieuw" class="grijs">{{ 'Nieuwe sleutel genereren' if api_sleutel else 'API-koppeling aanzetten' }}</button>

@@ -102,7 +102,7 @@ Antwoord `201`: `{"ok": true, "id": 57, "herkend": true, "stembureau": {"nummer"
 Sommige systemen kunnen alleen een verzoek in het formaat van een sms-gateway sturen, zonder header of JSON. Daarvoor is er:
 
 ```
-POST /api/v1/sms?sender=<afzender>&receiver=<API-sleutel>&content=<stembureaunummer>
+POST /api/v1/berichten/url?sender=<afzender>&receiver=<API-sleutel>&content=<stembureaunummer>
 ```
 Dit gebruikt dezelfde API-sleutel (`receiver`) als de koppeling hierboven en dus niet de sleutel van de eigen sms-gateway. `sender` wordt niet gebruikt. Antwoord `201` met `{"ok": true, "id": 57, "herkend": true}`; verder dezelfde foutcodes, plus `400` als `content` ontbreekt. Omdat de sleutel hier in de URL staat, kan hij in logs van de webserver of proxy terechtkomen; gebruik dit alleen als de leverancier niets anders kan sturen.
 
