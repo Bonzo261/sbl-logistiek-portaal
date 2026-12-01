@@ -35,6 +35,8 @@ Stel het aantal routes in. Een route die nog stembureaus of openstaande berichte
 - **Webhook-sleutel**: kies *huidige behouden*, *nieuwe veilige sleutel* of *zelf invullen*. Een zelfgekozen sleutel is makkelijk te raden; gebruik die alleen om te testen. Na het wijzigen moet de sleutel ook in de gateway aangepast worden.
 
 ## Koppeling voor een leverancier (API)
+Kan de leverancier alleen een verzoek in het formaat van een sms-gateway sturen (`POST …/api/v1/sms?sender=…&receiver=<sleutel>&content=<stembureaunummer>`, zonder header of JSON), gebruik dan dat adres met dezelfde API-sleutel. Het staat op dezelfde kaart. De sleutel staat dan in de URL; zie de privacytekst.
+
 Voor een softwareleverancier die zelf berichten wil aanleveren: *Beheer → Koppelingen → Koppeling voor een softwareleverancier → API-koppeling aanzetten*. Je krijgt een eigen sleutel en het adres `…/api/v1/berichten`. Geef beide aan de leverancier, bij voorkeur via een veilig kanaal. De leverancier meldt een stembureaunummer met een JSON-verzoek (zie de README voor het voorbeeld). Het bericht verschijnt dan net als een sms in het portaal. Heb je de sleutel gedeeld met de verkeerde, of is de samenwerking voorbij: *Nieuwe sleutel genereren* of *Uitzetten* maakt de oude sleutel meteen ongeldig. De sms-gateway merkt daar niets van.
 
 ## Overzichtsscherm

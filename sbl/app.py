@@ -150,7 +150,7 @@ def create_app(config=None):
 
     @app.before_request
     def csrf_controle():
-        if request.method == "POST" and request.endpoint not in ("api_sms", "api_heartbeat", "api_v1_berichten"):
+        if request.method == "POST" and request.endpoint not in ("api_sms", "api_heartbeat", "api_v1_berichten", "api_v1_sms"):
             if not secrets.compare_digest(request.form.get("csrf", ""), session.get("csrf", "x")):
                 abort(400, "Ongeldig formulier (csrf)")
 
@@ -511,6 +511,18 @@ def create_app(config=None):
         bid, sb = bericht_opslaan(tekst, nummer)
         return jsonify(ok=True, id=bid, herkend=bool(sb),
                        stembureau={"nummer": sb["nummer"], "naam": sb["naam"]} if sb else None), 201
+
+    @app.post("/api/v1/sms")
+    def api_v1_sms():
+        """Sms-gateway-achtige aanlevering voor leveranciers die geen header of JSON kunnen sturen:
+        POST /api/v1/sms?sender=<afzender>&receiver=<API-sleutel>&content=<stembureaunummer>
+        Gebruikt dezelfde API-sleutel als /api/v1/berichten (los van de sleutel van de eigen sms-gateway)."""
+        api_sleutel_controle(instelling("api_sleutel"), request.args.get("receiver", ""))
+        tekst = request.args.get("content", "").strip()[:500]
+        if not tekst:
+            return jsonify(ok=False, fout="Geef 'content' mee (het stembureaunummer)"), 400
+        bid, sb = bericht_opslaan(tekst)
+        return jsonify(ok=True, id=bid, herkend=bool(sb)), 201
 
     @app.route("/api/heartbeat", methods=["GET", "POST"])
     def api_heartbeat():
