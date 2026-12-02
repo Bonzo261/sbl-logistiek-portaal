@@ -12,7 +12,7 @@ Stel het aantal routes in. Een route die nog stembureaus of openstaande berichte
 
 ## Stembureaus
 - *Beheer → Stembureaus*: handmatig toevoegen, wijzigen of verwijderen.
-- **Importeren**: sleep een `.csv`, `.xlsx` of `.ods` in het scherm. Een kopregel is verplicht. Herkende kolommen: `nummer` (of `sbNummers`), `naam` (of `locatie`), `adres` (of straat/huisnummer/toevoeging/postcode/plaats), `telefoon`, `route`. Je ziet eerst een voorbeeld. Bestaande stembureaus worden bijgewerkt; je kunt eerst alles wissen.
+- **Importeren**: sleep een `.csv`, `.xlsx` of `.ods` in het scherm. Een kopregel is verplicht. Herkende kolommen: `nummer` (of `sbNummers`), `naam` (of `locatie`), `adres` (of straat/huisnummer/toevoeging/postcode/plaats), `telefoon`, `route`. Je ziet eerst een voorbeeld. Bestaande stembureaus worden bijgewerkt; je kunt eerst alles wissen. Een voorbeeldbestand met uitleg staat in [voorbeeld-import-stembureaus.xlsx](voorbeeld-import-stembureaus.xlsx); de voorbeeldgegevens daarin zijn verzonnen.
 - Controleer na de import adressen en telefoonnummers steekproefsgewijs.
 
 ## Gebruikers
