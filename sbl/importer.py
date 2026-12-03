@@ -124,3 +124,65 @@ def verwerk(rijen):
         uit.append({"nummer": nr, "naam": g("naam"), "adres": adres,
                     "telefoon": _telefoon(g("telefoon")), "route": route})
     return uit, fouten
+
+
+KOLOMMEN_SJABLOON = ["nummer", "naam", "straat", "huisnummer", "toevoeging", "postcode", "plaats", "telefoon", "route"]
+_VOORBEELD = [
+    (1, "Voorbeeldschool De Regenboog", "Voorbeeldstraat", 12, "", "1234 AB", "Voorbeeldstad", "0612345678", 1),
+    (2, "Buurthuis Het Plein", "Marktplein", 3, "A", "1234 AC", "Voorbeeldstad", "0687654321", 1),
+    (3, "Sporthal Noord", "Sportlaan", 100, "", "1235 CD", "Voorbeeldstad", "0611223344", 2),
+    (4, "Bibliotheek Centrum", "Kerkstraat", 7, "", "1236 EF", "Voorbeeldstad", "0655667788", 2),
+    (5, "Dorpshuis De Hoek", "Dorpsweg", 21, "B", "1237 GH", "Voorbeelddorp", "0699887766", 3),
+    (6, "Gemeentehuis (balie)", "Raadhuisplein", 1, "", "1238 JK", "Voorbeeldstad", "", ""),
+]
+
+
+def maak_sjabloon(met_voorbeeld=False):
+    """Excelbestand om te importeren: leeg (alleen kopregel) of met verzonnen voorbeeldrijen, plus een tabblad met uitleg."""
+    import openpyxl
+    from openpyxl.styles import Alignment, Font, PatternFill
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Stembureaus"
+    ws.append(KOLOMMEN_SJABLOON)
+    for r in (_VOORBEELD if met_voorbeeld else []):
+        ws.append(list(r))
+    for c in ws[1]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="0B2A5B")
+    for kol, breedte in zip("ABCDEFGHI", (10, 34, 22, 12, 12, 11, 16, 15, 8)):
+        ws.column_dimensions[kol].width = breedte
+    # postcode, toevoeging en telefoon als tekst, zodat een voorloopnul of '1A' niet wordt aangepast (ook voor lege rijen)
+    for letter in "EFH":
+        for rij in range(2, 502):
+            ws[f"{letter}{rij}"].number_format = "@"
+    ws.freeze_panes = "A2"
+    u = wb.create_sheet("Uitleg")
+    regels = [
+        ("Import van stembureaus",),
+        ("",),
+        ("Vul het tabblad 'Stembureaus' in, met één stembureau per rij (de eerste rij met de kolomnamen laat je staan), en importeer het bestand via Beheer → Stembureaus → Importeren uit een bestand. Je ziet eerst een voorbeeld voordat er iets wordt opgeslagen.",),
+        ("",),
+        ("Kolom", "Verplicht", "Toelichting"),
+        ("nummer", "ja", "Het stembureaunummer, alleen cijfers. Elk nummer mag maar één keer voorkomen. Ook herkend: stembureau, nr, stembureaunummer, sbNummers."),
+        ("naam", "nee", "De naam of locatie van het stembureau. Ook herkend: locatie."),
+        ("straat, huisnummer, toevoeging, postcode, plaats", "nee", "Worden samengevoegd tot één adres, dat de chauffeur gebruikt om te navigeren. Je kunt in plaats daarvan ook één kolom 'adres' gebruiken."),
+        ("telefoon", "nee", "Het telefoonnummer van de voorzitter. Laat de cel op tekst staan, anders verdwijnt de eerste 0. Zonder nummer verschijnt de knop Bel voorzitter niet."),
+        ("route", "nee", "Het routenummer waaraan het stembureau vast gekoppeld wordt. Routes tot en met het hoogste nummer in het bestand worden bij het importeren automatisch aangemaakt. Laat leeg als je dat later in het portaal wilt doen."),
+    ]
+    if met_voorbeeld:
+        regels += [("",), ("Alle namen, adressen en nummers op het tabblad 'Stembureaus' zijn verzonnen.",)]
+    for r in regels:
+        u.append(list(r))
+    u["A1"].font = Font(bold=True, size=14)
+    for c in u[5]:
+        c.font = Font(bold=True)
+    u.column_dimensions["A"].width = 44
+    u.column_dimensions["B"].width = 11
+    u.column_dimensions["C"].width = 95
+    for row in u.iter_rows():
+        for c in row:
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+    u.merge_cells("A3:C3")
+    u.row_dimensions[3].height = 32
+    return wb

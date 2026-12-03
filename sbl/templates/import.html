@@ -7,7 +7,8 @@
  <span id="droptekst">📄 Sleep het bestand hier naartoe</span>
  <input type="file" name="bestand" id="bestand" accept=".csv,.xlsx,.ods" required style="display:none">
 </label>
-<p><button id="verstuur">Voorbeeld tonen</button></p></form>
+<p><button id="verstuur">Voorbeeld tonen</button></p>
+<p class="klein">Nog geen bestand? Download een <a href="{{ url_for('beheer_import_sjabloon') }}">leeg sjabloon</a> of een <a href="{{ url_for('beheer_import_sjabloon', voorbeeld=1) }}">voorbeeld met verzonnen gegevens</a> (Excel).</p></form>
 <script>
 (function(){
  var dz=document.getElementById('dropzone'),inp=document.getElementById('bestand'),tekst=document.getElementById('droptekst');

@@ -1383,3 +1383,20 @@ def test_tijdstip_filter_met_datum(client):
                "geaccepteerd": None, "klaar": "2026-03-19 00:30:00"}]
     uren = [u["uur"] for u in rapport.maak_rapport(regels)["per_uur"]]
     assert uren == [22, 23, 0]
+
+
+def test_importsjabloon_download_en_import(client):
+    import io, openpyxl
+    from sbl import importer
+    c = client
+    maak_admin(c)
+    assert "leeg sjabloon" in c.get("/beheer/import").get_data(as_text=True)
+    leeg = c.get("/beheer/import/sjabloon.xlsx")
+    assert leeg.status_code == 200 and "spreadsheetml" in leeg.mimetype
+    assert sum(1 for r in openpyxl.load_workbook(io.BytesIO(leeg.data))["Stembureaus"].iter_rows(values_only=True) if any(r)) == 1  # alleen de kopregel
+    voorbeeld = c.get("/beheer/import/sjabloon.xlsx?voorbeeld=1")
+    uit, fouten = importer.verwerk(importer.lees_rijen("v.xlsx", voorbeeld.data))
+    assert not fouten and len(uit) == 6 and uit[0]["telefoon"] == "0612345678" and uit[1]["adres"].startswith("Marktplein 3A")
+    # leeg sjabloon: bestand zonder gegevens wordt netjes geweigerd
+    with pytest.raises(importer.ImportFout):
+        importer.verwerk(importer.lees_rijen("l.xlsx", leeg.data))
