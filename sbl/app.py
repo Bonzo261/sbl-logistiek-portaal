@@ -1384,6 +1384,18 @@ def create_app(config=None):
         audit(f"stembureau-id {sid} verwijderd")
         return redirect(url_for("beheer_stembureaus"))
 
+    @app.get("/beheer/import/sjabloon.xlsx")
+    @rol_vereist("beheerder")
+    def beheer_import_sjabloon():
+        from flask import send_file
+        wb = importer.maak_sjabloon(met_voorbeeld=request.args.get("voorbeeld") == "1")
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        return send_file(buf, as_attachment=True,
+                         download_name="stembureaus-voorbeeld.xlsx" if request.args.get("voorbeeld") == "1" else "stembureaus-sjabloon.xlsx",
+                         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
     @app.route("/beheer/import", methods=["GET", "POST"])
     @rol_vereist("beheerder")
     def beheer_import():
