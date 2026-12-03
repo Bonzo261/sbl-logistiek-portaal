@@ -7,7 +7,10 @@ import os
 import secrets
 import threading
 import time
+import ipaddress
+import socket
 import urllib.request
+from urllib.parse import urlsplit
 import sqlite3
 from datetime import datetime, timedelta
 from functools import wraps
@@ -263,20 +266,28 @@ def create_app(config=None):
     def setup():
         if db().execute("SELECT 1 FROM gebruiker").fetchone():
             abort(404)
+        sleutel = os.environ.get("SBL_SETUP_SLEUTEL", "")
         if request.method == "POST":
             naam, ww = request.form["naam"].strip(), request.form["wachtwoord"]
-            if not naam or len(ww) < 10:
+            if sleutel and not secrets.compare_digest(request.form.get("setup_sleutel", ""), sleutel):
+                flash("De installatiesleutel klopt niet.")
+            elif not naam or len(ww) < 10:
                 flash("Kies een naam en een wachtwoord van minimaal 10 tekens.")
             else:
                 mail = request.form.get("email", "").strip().lower()
                 if not geldig_email(mail):
                     flash("Dit is geen geldig e-mailadres.")
-                    return render_template("setup.html")
-                db().execute("INSERT INTO gebruiker (naam, hash, rol, email) VALUES (?,?,'beheerder',?)",
-                             (naam, generate_password_hash(ww), mail))
+                    return render_template("setup.html", sleutel_nodig=bool(sleutel))
+                # Eén atomaire opdracht: alleen als er nog geen enkele gebruiker is.
+                cur = db().execute(
+                    "INSERT INTO gebruiker (naam, hash, rol, email) "
+                    "SELECT ?,?,'beheerder',? WHERE NOT EXISTS (SELECT 1 FROM gebruiker)",
+                    (naam, generate_password_hash(ww), mail))
+                if cur.rowcount != 1:
+                    abort(404)
                 flash("Beheerder aangemaakt. Log nu in.")
                 return redirect(url_for("login"))
-        return render_template("setup.html")
+        return render_template("setup.html", sleutel_nodig=bool(sleutel))
 
     def voltooi_login(u, nxt=""):
         session["uid"], session["naam"], session["sv"] = u["id"], u["naam"], u["sessie_versie"]
@@ -596,11 +607,36 @@ def create_app(config=None):
             toestand = "storing" if storing_nu(db()) else "ok"
         return {"toestand": toestand, "ping": p, "ping_s": geleden(p), "sms": laatste_sms, "sms_s": geleden(laatste_sms)}
 
+    def melding_url_veilig(url):
+        """Staat alleen http(s)-adressen toe die niet naar het interne netwerk wijzen.
+        SBL_MELDING_INTERN=1 zet deze controle uit (bijv. voor een eigen ntfy-server in het lokale netwerk)."""
+        if os.environ.get("SBL_MELDING_INTERN", "0") == "1":
+            return url.startswith(("https://", "http://"))
+        try:
+            d = urlsplit(url)
+            if d.scheme not in ("http", "https") or not d.hostname or d.username or d.password:
+                return False
+            for info in socket.getaddrinfo(d.hostname, d.port or (443 if d.scheme == "https" else 80),
+                                           type=socket.SOCK_STREAM):
+                ip = ipaddress.ip_address(info[4][0])
+                if not ip.is_global:
+                    return False
+            return True
+        except (ValueError, OSError):
+            return False
+
+    class _GeenRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+
     def stuur_melding(url, titel, tekst):
         try:
+            if not melding_url_veilig(url):
+                app.logger.warning("Melding niet verstuurd: adres is niet toegestaan")
+                return
             req = urllib.request.Request(url, data=tekst.encode(), method="POST",
                                          headers={"Title": titel.encode("latin-1", "ignore").decode(), "Priority": "high"})
-            urllib.request.urlopen(req, timeout=10).read()
+            urllib.request.build_opener(_GeenRedirect).open(req, timeout=10).read()
         except Exception as e:  # melding mag de app nooit laten crashen
             app.logger.warning("Melding versturen mislukt: %s", e)
 
@@ -1347,8 +1383,10 @@ def create_app(config=None):
             zet_instelling("sms_sleutel", secrets.token_urlsafe(24))
             audit("sms-sleutel vernieuwd")
         url = request.form.get("notificatie_url", "").strip()
-        if url == "" or url.startswith(("https://", "http://")):
+        if url == "" or melding_url_veilig(url):
             zet_instelling("notificatie_url", url)
+        else:
+            flash("Meldings-URL niet opgeslagen: gebruik een openbaar http(s)-adres (geen intern netwerk).")
         s = request.form.get("storing_seconden", type=int)
         if s and 60 <= s <= 86400:
             zet_instelling("storing_seconden", s)

@@ -42,7 +42,7 @@ docker compose up -d --build
 ```
 of met de kant-en-klare image (zie *Docker-image*):
 ```
-docker run -d --name sbl --restart unless-stopped -p 8000:8000 \
+docker run -d --name sbl --restart unless-stopped -p 127.0.0.1:8000:8000 \
   -v sbl-data:/data -e SBL_HTTPS=1 -e SBL_PROXY=1 <gebruiker>/sbl-logistiek-portaal:latest
 ```
 Open de site, maak het eerste beheerdersaccount aan (minimaal 10 tekens wachtwoord) en stel 2FA in. Stel daarna onder *Beheer* het aantal routes in en importeer de stembureaus. De sms- en heartbeat-URL's staan ook onder *Beheer*.
@@ -73,6 +73,8 @@ Om te ontwikkelen: `flask --app wsgi run`.
 |---|---|---|
 | `SBL_DATABASE` | `sbl.db` (in Docker: `/data/sbl.db`) | Pad naar de SQLite-database |
 | `SBL_HTTPS` | `0` | `1` = cookies alleen via HTTPS (zet aan in productie) |
+| `SBL_SETUP_SLEUTEL` | _(leeg)_ | Optioneel: wie de eerste beheerder aanmaakt moet deze sleutel invullen. Handig als de installatie al bereikbaar is voordat je zelf instelt |
+| `SBL_MELDING_INTERN` | `0` | `1` = sta een meldings-URL toe die naar het interne netwerk wijst (standaard geblokkeerd) |
 | `SBL_PROXY` | `0` | `1` = vertrouw `X-Forwarded-*`-headers van een reverse proxy |
 | `SBL_2FA_VERPLICHT` | `1` | `0` = 2FA niet verplicht voor beheerder/coördinator |
 | `SBL_TIJDZONE` | `Europe/Amsterdam` | Tijdzone voor tijden en bewaking |

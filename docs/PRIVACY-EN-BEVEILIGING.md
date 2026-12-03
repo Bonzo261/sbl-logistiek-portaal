@@ -31,6 +31,7 @@ De app gebruikt geen externe diensten, trackers of lettertype-servers. Verkeer n
 ## Aandachtspunten voor wie het draait
 1. **HTTPS is verplicht.** Zet `SBL_HTTPS=1` en `SBL_PROXY=1` achter een proxy.
 2. **De webhook-sleutel staat in de URL.** (De leveranciers-API gebruikt bij voorkeur een header; alleen het alternatieve adres `/api/v1/berichten/url` voor systemen die niets anders kunnen sturen heeft de API-sleutel ook in de URL.) Die kan terechtkomen in toegangslogs van de proxy. De app accepteert de sleutel ook in de header `X-SBL-Sleutel`; gebruik die als je forwarder dat kan. Gebruik een gegenereerde sleutel, geen zelfgekozen testsleutel.
+   Houd de sleutel uit je logs door in de reverse proxy de querystring van deze paden niet te loggen. Nginx: `location /api/ { access_log off; proxy_pass …; }`. Apache: `SetEnvIf Request_URI "^/api/" nolog` en daarna `CustomLog … combined env=!nolog`. Is een sleutel al in een log terechtgekomen, vernieuw hem dan onder *Beheer → Koppelingen*.
 3. **Back-ups** bevatten wachtwoord-hashes, 2FA-sleutels en alle stembureau- en berichtgegevens. Bewaar ze versleuteld of op een afgeschermde plek en ruim oude kopieën op.
 4. **Bewaartermijn.** Berichten, het logboek en accounts blijven bewaard tot je ze verwijdert. Wis na de verkiezing de berichten, tijdelijke chauffeursaccounts, stembureaugegevens en oude back-ups met *Beheer → Back-up en opruimen → Opruimen*. Back-ups die je naar je eigen computer hebt gedownload, ruim je zelf op.
 5. **Het sms-nummer van de gateway** en de gateway-telefoon bevatten ook persoonsgegevens (berichten). Beveilig de telefoon met een schermvergrendeling en wis berichten na afloop.
@@ -43,3 +44,8 @@ Zie [`SECURITY.md`](../SECURITY.md).
 
 ## Ontvangstbevestiging aan de voorzitter
 Bij de optie *Ontvangstbevestiging mailen* wordt het door de chauffeur ingevulde e-mailadres van de voorzitter alleen gebruikt om één bevestiging te versturen. Het wordt niet in de database, het logboek of de serverlog opgeslagen. De mail zelf gaat via de ingestelde mailserver van de gemeente, en blijft daar onder de gewone bewaarregels van die server staan. Alleen het stembureaunummer, de naam van het stembureau en de aantallen staan in de mail.
+
+## Aanvullende maatregelen
+- **Eerste installatie.** Zolang er nog geen account bestaat is `/setup` bereikbaar. Het aanmaken van de eerste beheerder gebeurt atomair (er kan er maar één ontstaan). Wil je dat alleen jij dit kunt doen, zet dan de omgevingsvariabele `SBL_SETUP_SLEUTEL`; het formulier vraagt dan om die sleutel.
+- **Poort en reverse proxy.** Publiceer de poort alleen op de lokale machine (`-p 127.0.0.1:8000:8000`) en zet `SBL_PROXY=1` alleen als de proxy zelf de `X-Forwarded-*`-headers overschrijft in plaats van doorgeeft. Anders kan iemand zijn eigen IP-adres of protocol opgeven.
+- **Meldings-URL.** Het adres voor storingsmeldingen moet een openbaar http(s)-adres zijn: adressen naar het interne netwerk (localhost, privé-ranges, link-local) worden geweigerd en omleidingen worden niet gevolgd. Wil je bewust een intern adres gebruiken, zet dan `SBL_MELDING_INTERN=1`.

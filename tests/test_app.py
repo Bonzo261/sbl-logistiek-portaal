@@ -138,7 +138,8 @@ def test_storing_bewaking_meldt_een_keer(tmp_path, monkeypatch):
     import sqlite3
     app = create_app({"DATABASE": str(tmp_path / "s.db"), "TESTING": True, "TWEEFA_VERPLICHT": False})
     verzonden = []
-    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=0: verzonden.append(req.full_url) or io.BytesIO(b""))
+    monkeypatch.setenv("SBL_MELDING_INTERN", "1")  # test-URL hoeft niet te resolven
+    monkeypatch.setattr("urllib.request.OpenerDirector.open", lambda self, req, data=None, timeout=0: verzonden.append(req.full_url) or io.BytesIO(b""))
     with sqlite3.connect(str(tmp_path / "s.db")) as c:
         c.execute("INSERT INTO instelling VALUES ('notificatie_url','https://ntfy.example/topic')")
         c.execute("INSERT INTO instelling VALUES ('laatste_ping','2020-01-01 00:00:00')")
@@ -1400,3 +1401,33 @@ def test_importsjabloon_download_en_import(client):
     # leeg sjabloon: bestand zonder gegevens wordt netjes geweigerd
     with pytest.raises(importer.ImportFout):
         importer.verwerk(importer.lees_rijen("l.xlsx", leeg.data))
+
+
+def test_setup_atomair_en_sleutel(tmp_path, monkeypatch):
+    monkeypatch.setenv("SBL_SETUP_SLEUTEL", "geheim123")
+    app = create_app({"DATABASE": str(tmp_path / "s.db"), "TESTING": True, "TWEEFA_VERPLICHT": False})
+    c = app.test_client()
+    data = {"naam": "A", "wachtwoord": "langwachtwoord1", "email": ""}
+    r = post(c, "/setup", {**data, "setup_sleutel": "fout"}, tokenurl="/setup")
+    assert "klopt niet" in r.get_data(as_text=True)
+    post(c, "/setup", {**data, "setup_sleutel": "geheim123"}, tokenurl="/setup")
+    assert c.get("/setup").status_code == 404
+    # tweede poging maakt geen tweede beheerder
+    post(c, "/setup", {**data, "naam": "B", "setup_sleutel": "geheim123"}, tokenurl="/login")
+    with app.app_context():
+        import sqlite3
+        n = sqlite3.connect(str(tmp_path / "s.db")).execute("SELECT count(*) FROM gebruiker").fetchone()[0]
+    assert n == 1
+
+
+def test_meldings_url_ssrf(client, monkeypatch):
+    monkeypatch.delenv("SBL_MELDING_INTERN", raising=False)
+    c = client
+    maak_admin(c)
+    for slecht in ("http://127.0.0.1:8080/x", "http://localhost/x", "http://169.254.169.254/latest",
+                   "http://10.0.0.5/x", "http://[::1]/x", "ftp://example.org/x", "http://user:pw@8.8.8.8/x"):
+        r = post(c, "/beheer/instellingen", {"notificatie_url": slecht}, tokenurl="/beheer/koppelingen", follow_redirects=True)
+        assert "niet opgeslagen" in r.get_data(as_text=True), slecht
+    r = post(c, "/beheer/instellingen", {"notificatie_url": "https://8.8.8.8/topic"}, tokenurl="/beheer/koppelingen", follow_redirects=True)
+    assert "niet opgeslagen" not in r.get_data(as_text=True)
+    assert "https://8.8.8.8/topic" in r.get_data(as_text=True)
