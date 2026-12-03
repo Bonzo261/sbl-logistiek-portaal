@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+
+## [1.5.0] – 2026-12-03
 ### Beveiliging
 - De eerste beheerder wordt atomair aangemaakt; optionele installatiesleutel `SBL_SETUP_SLEUTEL` voor het setupformulier.
 - Meldings-URL: adressen naar het interne netwerk worden geweigerd (bij opslaan en bij versturen), omleidingen worden niet gevolgd; uitzetten kan met `SBL_MELDING_INTERN=1`.
