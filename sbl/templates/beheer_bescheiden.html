@@ -41,7 +41,7 @@
 <p class="klein"><b>Geldt voor:</b>
 <label><input type="radio" name="bereik" value="alle" {{ 'checked' if v.alle_stembureaus }}> alle stembureaus</label>
 <label><input type="radio" name="bereik" value="selectie" {{ 'checked' if not v.alle_stembureaus }}> alleen geselecteerde ({{ v.bureaus|length }})</label></p>
-<details class="plus"><summary>Stembureaus kiezen</summary>
+<details class="kies"><summary>Stembureaus kiezen</summary>
 <p class="klein"><a href="#" onclick="this.closest('details').querySelectorAll('input').forEach(function(i){i.checked=true});return false">alles aan</a> · <a href="#" onclick="this.closest('details').querySelectorAll('input').forEach(function(i){i.checked=false});return false">alles uit</a></p>
 <p class="klein">{% for sb in bureaus %}<label style="margin-right:12px;white-space:nowrap"><input type="checkbox" name="bureau" value="{{ sb.id }}" {{ 'checked' if sb.id in v.bureaus }}> {{ sb.nummer }}{% if sb.naam %} {{ sb.naam }}{% endif %}</label>{% endfor %}{% if not bureaus %}Er zijn nog geen stembureaus.{% endif %}</p></details>
 <button name="actie" value="verkiezing_opslaan">Opslaan</button> <button name="actie" value="verkiezing_verwijder" class="rood" formnovalidate onclick="return confirm('Verkiezing verwijderen?')">Verwijderen</button></form>{% endfor %}

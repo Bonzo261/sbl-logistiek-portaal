@@ -56,3 +56,5 @@ details.plus summary{display:inline-block;list-style:none;cursor:pointer;width:2
 details.plus summary::-webkit-details-marker{display:none}
 details.plus summary:hover,details.plus[open] summary{opacity:1;background:rgba(11,42,91,.08)}
 details.plus form{justify-content:flex-end;margin-top:.4rem}
+details.kies{margin:.3rem 0 .6rem}
+details.kies summary{cursor:pointer;color:#0b2a5b;font-weight:600;padding:.2rem 0}
