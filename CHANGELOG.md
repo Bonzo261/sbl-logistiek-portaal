@@ -3,6 +3,9 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Toegevoegd
+- Stembescheiden: een verkiezing kan voor alle of alleen voor geselecteerde stembureaus gelden (vinkjes onder Beheer → Stembescheiden, of via de optionele kolom `verkiezingen` bij het importeren van stembureaus; ook in het sjabloon).
+- Ontvangst op de centrale locatie: filter op route, zodat je de inhoud van één busje in één keer ziet en afhandelt; de totalen en de Excel volgen het filter.
 
 ## [1.5.0] – 2026-12-03
 ### Beveiliging
