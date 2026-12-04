@@ -88,7 +88,7 @@ def test_import_formaten():
     items, fouten = importer.verwerk(importer.lees_rijen("v.ods", open(pad, "rb").read()))
     assert not fouten
     assert items == [{"nummer": 5, "naam": "School A", "adres": "Dorpsstraat 1a, 1234 AB Dorp",
-                      "telefoon": "0612345678", "route": 2}]
+                      "telefoon": "0612345678", "route": 2, "verkiezingen": []}]
     csv_items, _ = importer.verwerk(importer.lees_rijen("v.csv", "Locatie,Staat,Huisnummer,Toevoeging,Postcode,Plaats,sbNummers,telefoonnummer,route\nSchool  A,Dorpsstraat,1,a,1234 AB,Dorp,5,0612345678,2\n".encode()))
     assert csv_items == items
 
@@ -1431,3 +1431,82 @@ def test_meldings_url_ssrf(client, monkeypatch):
     r = post(c, "/beheer/instellingen", {"notificatie_url": "https://8.8.8.8/topic"}, tokenurl="/beheer/koppelingen", follow_redirects=True)
     assert "niet opgeslagen" not in r.get_data(as_text=True)
     assert "https://8.8.8.8/topic" in r.get_data(as_text=True)
+
+
+def test_verkiezing_per_stembureau_en_route_filter(client):
+    import sqlite3
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
+    for n, r in (("5", "1"), ("6", "1"), ("7", "2")):
+        post(c, "/beheer/stembureaus/opslaan", {"nummer": n, "naam": f"School {n}", "adres": "x", "telefoon": "0611111111", "route_id": r}, "/beheer/stembureaus")
+    post(c, "/beheer/bescheiden", {"actie": "voorbeelden"}, "/beheer/bescheiden")
+    db = c.application.config["DATABASE"]
+    soort = sqlite3.connect(db).execute("SELECT id FROM bescheiden_soort WHERE naam='Tas'").fetchone()[0]
+    for naam in ("Raad", "Referendum"):
+        post(c, "/beheer/bescheiden", {"actie": "verkiezing_toevoegen", "naam": naam, "datum": "2026-03-18", "soort": [str(soort)]}, "/beheer/bescheiden")
+    post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1", "ontvangst": "1"}, "/beheer/bescheiden")
+    d = sqlite3.connect(db)
+    v = {n: i for i, n in d.execute("SELECT id, naam FROM bescheiden_verkiezing")}
+    sb = {n: i for i, n in d.execute("SELECT id, nummer FROM stembureau")}
+    k = sleutel(c)
+    for n in ("5", "6", "7"):
+        c.post(f"/api/sms?sleutel={k}", json={"message": n})
+    for bid, r in ((1, "1"), (2, "1"), (3, "2")):
+        post(c, f"/bericht/{bid}/route", {"route_id": r}, "/portaal")
+    # standaard: beide verkiezingen bij elk stembureau
+    assert "Referendum" in c.get("/bericht/1/bescheiden").get_data(as_text=True)
+    # Referendum alleen voor stembureau 6
+    post(c, "/beheer/bescheiden", {"actie": "verkiezing_opslaan", "id": str(v["Referendum"]), "naam": "Referendum", "datum": "2026-03-18",
+                                   "actief": "1", "bereik": "selectie", "bureau": [str(sb[6])], "soort": [str(soort)]}, "/beheer/bescheiden")
+    assert "Referendum" not in c.get("/bericht/1/bescheiden").get_data(as_text=True)
+    assert "Raad" in c.get("/bericht/1/bescheiden").get_data(as_text=True)
+    assert "Referendum" in c.get("/bericht/2/bescheiden").get_data(as_text=True)
+    # al ingevulde aantallen blijven zichtbaar, ook als de selectie later verandert
+    post(c, "/bericht/2/bescheiden", {"actie": "klaar", f"a_{v['Referendum']}_{soort}": "3", f"a_{v['Raad']}_{soort}": "1"}, "/bericht/2/bescheiden")
+    post(c, "/beheer/bescheiden", {"actie": "verkiezing_opslaan", "id": str(v["Referendum"]), "naam": "Referendum", "datum": "2026-03-18",
+                                   "actief": "1", "bereik": "selectie", "soort": [str(soort)]}, "/beheer/bescheiden")
+    assert "Referendum" in c.get("/bericht/2/ontvangst", follow_redirects=True).get_data(as_text=True)
+    # terug naar alle stembureaus
+    post(c, "/beheer/bescheiden", {"actie": "verkiezing_opslaan", "id": str(v["Referendum"]), "naam": "Referendum", "datum": "2026-03-18",
+                                   "actief": "1", "bereik": "alle", "soort": [str(soort)]}, "/beheer/bescheiden")
+    assert "Referendum" in c.get("/bericht/1/bescheiden").get_data(as_text=True)
+    # routefilter op de ontvangstpagina
+    for bid in (1, 3):
+        post(c, f"/bericht/{bid}/klaar", {}, "/portaal")
+    alles = c.get("/ontvangst").get_data(as_text=True)
+    assert "School 5" in alles and "School 7" in alles and "Alle routes" in alles
+    r1 = c.get("/ontvangst?route=1").get_data(as_text=True)
+    assert "School 5" in r1 and "School 7" not in r1
+    r2 = c.get("/ontvangst?route=2").get_data(as_text=True)
+    assert "School 7" in r2 and "School 5" not in r2
+    # teruglink behoudt het filter, en een externe terug-waarde wordt genegeerd
+    assert "terug=/ontvangst?route=1" in c.get("/ontvangst?route=1").get_data(as_text=True).replace("%3F", "?").replace("%3D", "=")
+    assert c.get("/bericht/1/ontvangst?terug=//evil.example").get_data(as_text=True).count("evil.example") == 0
+    assert c.get("/ontvangst/excel?route=1").status_code == 200
+
+
+def test_import_verkiezingen_kolom(client):
+    import sqlite3
+    from sbl import importer
+    csvtekst = ("nummer,naam,adres,route,verkiezingen\n"
+           "5,A,x,1,Raad; Referendum\n6,B,x,1,Raad\n7,C,x,,\n").encode()
+    items, fouten = importer.verwerk(importer.lees_rijen("v.csv", csvtekst))
+    assert items[0]["verkiezingen"] == ["Raad", "Referendum"] and items[2]["verkiezingen"] == []
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/bescheiden", {"actie": "voorbeelden"}, "/beheer/bescheiden")
+    soort = sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT id FROM bescheiden_soort").fetchone()[0]
+    for naam in ("Raad", "Referendum", "Provincie"):
+        post(c, "/beheer/bescheiden", {"actie": "verkiezing_toevoegen", "naam": naam, "datum": "2026-03-18", "soort": [str(soort)]}, "/beheer/bescheiden")
+    csv2 = csvtekst.replace(b"7,C,x,,\n", b"7,C,x,,Onbekend\n")
+    pagina = c.post("/beheer/import", data={"csrf": token(c, "/beheer/import"), "bestand": (__import__("io").BytesIO(csv2), "v.csv")},
+                    content_type="multipart/form-data").get_data(as_text=True)
+    assert "bestaat nog niet" in pagina and "Onbekend" in pagina
+    import json
+    post(c, "/beheer/import", {"data": json.dumps(items)}, "/beheer/import")
+    d = sqlite3.connect(c.application.config["DATABASE"])
+    v = {n: (i, a) for i, n, a in d.execute("SELECT id, naam, alle_stembureaus FROM bescheiden_verkiezing")}
+    assert v["Raad"][1] == 0 and v["Referendum"][1] == 0 and v["Provincie"][1] == 1  # niet genoemd: ongewijzigd
+    leden = lambda n: {r[0] for r in d.execute("SELECT s.nummer FROM bescheiden_verkiezing_stembureau k JOIN stembureau s ON s.id=k.stembureau_id WHERE k.verkiezing_id=?", (v[n][0],))}
+    assert leden("Raad") == {5, 6} and leden("Referendum") == {5}

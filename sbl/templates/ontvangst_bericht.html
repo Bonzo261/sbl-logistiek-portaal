@@ -1,7 +1,7 @@
 {% extends "basis.html" %}{% block inhoud %}<p><a class="knop grijs" href="{{ terug }}">← Terug</a></p>
 <h1>Ontvangst</h1>
 <p><strong>Stembureau {{ b.sb_nummer }} – {{ b.sb_naam }}</strong><br><span class="klein">Controleer wat er binnenkomt. De chauffeur gaf het aantal tussen haakjes op.</span></p>
-<form method="post">
+<form method="post"><input type="hidden" name="terug" value="{{ terug }}">
 <input type="hidden" name="csrf" value="{{ csrf_token() }}">
 {% for bl in blokken %}<div class="kaart"><h2>{{ bl.naam }}{% if blokken|length > 1 %} <span class="klein">({{ bl.datum }})</span>{% endif %}</h2>
 {% for x in bl.soorten %}{% set k = (bl.id, x.id) %}<div class="rij" style="align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:8px;margin:10px 0">

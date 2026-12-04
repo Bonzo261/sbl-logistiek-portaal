@@ -55,7 +55,7 @@ Een rode balk "Storing: de sms-gateway heeft zich al lang niet gemeld" betekent 
 - Log uit op gedeelde computers.
 
 ## Ontvangst op de centrale locatie
-Staat de controle op de centrale locatie aan, dan heb je in het menu ook **Ontvangst**. Zoek een stembureau op nummer, druk op **Klopt** als alles is zoals de chauffeur opgaf, of kies **Aantallen** om de ontvangen aantallen in te voeren, met een opmerking bij een afwijking. Standaard zie je wat nog moet binnenkomen; met de keuzelijst bekijk je ook de afwijkingen en alles wat al is ontvangen.
+Staat de controle op de centrale locatie aan, dan heb je in het menu ook **Ontvangst**. Kies bovenaan een **route** om in één keer te zien wat uit één busje komt (de totalen gelden dan voor die route). Zoek een stembureau op nummer, druk op **Klopt** als alles is zoals de chauffeur opgaf, of kies **Aantallen** om de ontvangen aantallen in te voeren, met een opmerking bij een afwijking. Standaard zie je wat nog moet binnenkomen; met de keuzelijst bekijk je ook de afwijkingen en alles wat al is ontvangen.
 
 ## Een stembureau handmatig toevoegen
 Boven de lijst op het portaal staat een kleine **+**. Tik erop, vul het stembureaunummer in en kies *Toevoegen*: er komt een nieuwe opdracht, alsof het bericht per sms binnenkwam. Staat het nummer niet in de stembureaus, dan verschijnt het als onbekend bericht.

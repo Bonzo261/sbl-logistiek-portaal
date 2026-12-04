@@ -48,6 +48,11 @@ CREATE TABLE IF NOT EXISTS bescheiden_soort (
 CREATE TABLE IF NOT EXISTS bescheiden_verkiezing (
   id INTEGER PRIMARY KEY, naam TEXT NOT NULL, datum TEXT NOT NULL, actief INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS bescheiden_verkiezing_stembureau (
+  verkiezing_id INTEGER NOT NULL REFERENCES bescheiden_verkiezing(id) ON DELETE CASCADE,
+  stembureau_id INTEGER NOT NULL REFERENCES stembureau(id) ON DELETE CASCADE,
+  PRIMARY KEY (verkiezing_id, stembureau_id)
+);
 CREATE TABLE IF NOT EXISTS bescheiden_verkiezing_soort (
   verkiezing_id INTEGER NOT NULL REFERENCES bescheiden_verkiezing(id) ON DELETE CASCADE,
   soort_id INTEGER NOT NULL REFERENCES bescheiden_soort(id) ON DELETE CASCADE,
