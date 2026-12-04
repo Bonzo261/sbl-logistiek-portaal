@@ -81,6 +81,8 @@ def migreer(c):
         c.execute("ALTER TABLE bericht ADD COLUMN geaccepteerd_op TEXT")
     if "volgorde" not in {k[1] for k in c.execute("PRAGMA table_info(bericht)")}:
         c.execute("ALTER TABLE bericht ADD COLUMN volgorde INTEGER")
+    if "alle_stembureaus" not in {k[1] for k in c.execute("PRAGMA table_info(bescheiden_verkiezing)")}:
+        c.execute("ALTER TABLE bescheiden_verkiezing ADD COLUMN alle_stembureaus INTEGER NOT NULL DEFAULT 1")
     c.commit()
 
 
@@ -789,7 +791,20 @@ def create_app(config=None):
         if instelling("bescheiden_module", "0") != "1":
             return []
         blokken = []
+        sb = None
+        if bid:
+            r = db().execute("SELECT stembureau_id FROM bericht WHERE id=?", (bid,)).fetchone()
+            sb = r["stembureau_id"] if r else None
         for v in db().execute("SELECT * FROM bescheiden_verkiezing WHERE actief=1 ORDER BY datum, id"):
+            if bid and not v["alle_stembureaus"]:
+                # alleen verkiezingen die op dit stembureau gelden (of waar voor dit bericht al iets is ingevuld)
+                geldt = sb is not None and db().execute(
+                    "SELECT 1 FROM bescheiden_verkiezing_stembureau WHERE verkiezing_id=? AND stembureau_id=?", (v["id"], sb)).fetchone()
+                al_ingevuld = db().execute(
+                    "SELECT 1 FROM bescheiden_aantal WHERE bericht_id=? AND verkiezing_id=? "
+                    "UNION SELECT 1 FROM ontvangst_aantal WHERE bericht_id=? AND verkiezing_id=?", (bid, v["id"], bid, v["id"])).fetchone()
+                if not geldt and not al_ingevuld:
+                    continue
             soorten = [dict(x) for x in db().execute(
                 """SELECT s.* FROM bescheiden_soort s JOIN bescheiden_verkiezing_soort k ON k.soort_id=s.id
                    WHERE k.verkiezing_id=? AND s.actief=1 ORDER BY s.volgorde, s.id""", (v["id"],))]
@@ -924,7 +939,7 @@ def create_app(config=None):
                                verplicht=bescheiden_verplicht() and g.gebruiker["rol"] == "chauffeur")
 
     # ---------- controle op de centrale locatie ----------
-    def ontvangst_gegevens():
+    def ontvangst_gegevens(route=None):
         """Alle afgeronde opdrachten met opgegeven en ontvangen aantallen, en de totalen per verkiezing en soort."""
         c = db()
         naam = {(r["vid"], r["sid"]): (r["verkiezing"], r["soort"]) for r in c.execute(
@@ -939,10 +954,12 @@ def create_app(config=None):
             ontvangen.setdefault(r["bericht_id"], {})[(r["verkiezing_id"], r["soort_id"])] = r["aantal"]
         regels, tot = [], {}
         ont = {r["bericht_id"]: r for r in c.execute("SELECT * FROM ontvangst")}
-        onderweg = c.execute("SELECT COUNT(*) n FROM bericht WHERE status='onderweg'").fetchone()["n"]
+        onderweg = c.execute("""SELECT COUNT(*) n FROM bericht b LEFT JOIN route rt ON rt.id=b.route_id
+                                WHERE b.status='onderweg' AND (? IS NULL OR rt.nummer=?)""", (route, route)).fetchone()["n"]
         for r in c.execute("""SELECT b.id, b.klaar_op, s.nummer, s.naam, rt.nummer AS route FROM bericht b
                               LEFT JOIN stembureau s ON s.id=b.stembureau_id LEFT JOIN route rt ON rt.id=b.route_id
-                              WHERE b.status='klaar' ORDER BY b.klaar_op DESC, b.id DESC"""):
+                              WHERE b.status='klaar' AND (? IS NULL OR rt.nummer=?)
+                              ORDER BY b.klaar_op DESC, b.id DESC""", (route, route)):
             op, on = opgegeven.get(r["id"], {}), ontvangen.get(r["id"], {})
             o = ont.get(r["id"])
             if not o:
@@ -980,7 +997,8 @@ def create_app(config=None):
     def ontvangst_overzicht():
         if not ontvangst_aan():
             return render_template("melding.html", tekst="De controle op de centrale locatie staat niet aan (Beheer, Stembescheiden).")
-        regels, totalen, onderweg, naam = ontvangst_gegevens()
+        route = request.args.get("route", type=int)
+        regels, totalen, onderweg, naam = ontvangst_gegevens(route)
         toon = request.args.get("toon", "open")
         q = request.args.get("q", "").strip().lower()
         telling = {"open": 0, "ontvangen": 0, "afwijking": 0}
@@ -993,7 +1011,9 @@ def create_app(config=None):
             x["tekst_opgegeven"] = ontvangst_tekst(x["opgegeven"], naam)
             x["tekst_ontvangen"] = ontvangst_tekst(x["ontvangen"], naam)
         return render_template("ontvangst.html", rijen=rijen, totalen=totalen, onderweg=onderweg, telling=telling, toon=toon,
-                               q=request.args.get("q", ""), totaal_klaar=len(regels))
+                               q=request.args.get("q", ""), totaal_klaar=len(regels),
+                               route=route, huidig=request.full_path.rstrip('?'), routelijst=[r["nummer"] for r in db().execute(
+                                   "SELECT DISTINCT rt.nummer FROM bericht b JOIN route rt ON rt.id=b.route_id WHERE b.status IN ('onderweg','klaar') ORDER BY rt.nummer")])
 
     @app.route("/bericht/<int:bid>/ontvangst", methods=["GET", "POST"])
     @rol_vereist("beheerder", "coordinator", "ontvanger")
@@ -1005,7 +1025,9 @@ def create_app(config=None):
                          LEFT JOIN stembureau s ON s.id=b.stembureau_id WHERE b.id=?""", (bid,)).fetchone()
         if not b or b["status"] != "klaar":
             abort(404)
-        terug = url_for("ontvangst_overzicht")
+        terug = request.values.get("terug", "")
+        if not terug.startswith("/ontvangst") or terug.startswith("//"):
+            terug = url_for("ontvangst_overzicht")
         blokken = bescheiden_blokken(bid)
         if not blokken:
             return redirect(terug)
@@ -1033,11 +1055,11 @@ def create_app(config=None):
                         ruw = request.form.get(f"a_{k[0]}_{k[1]}", "").strip()
                         if not re.fullmatch(r"[0-9]{1,4}", ruw):
                             flash("Vul bij elke soort het ontvangen aantal in (een getal van 0 tot 9999).")
-                            return redirect(url_for("bericht_ontvangst", bid=bid))
+                            return redirect(url_for("bericht_ontvangst", bid=bid, terug=terug))
                         waarden[k] = int(ruw)
             if actie == "klopt" and not waarden:
                 flash("De chauffeur heeft geen aantallen opgegeven. Vul de ontvangen aantallen zelf in.")
-                return redirect(url_for("bericht_ontvangst", bid=bid))
+                return redirect(url_for("bericht_ontvangst", bid=bid, terug=terug))
             c.execute("DELETE FROM ontvangst_aantal WHERE bericht_id=?", (bid,))
             c.executemany("INSERT INTO ontvangst_aantal (bericht_id, verkiezing_id, soort_id, aantal) VALUES (?,?,?,?)",
                           [(bid, k[0], k[1], a) for k, a in waarden.items()])
@@ -1055,7 +1077,8 @@ def create_app(config=None):
         if not ontvangst_aan():
             abort(404)
         from flask import send_file
-        regels, totalen, onderweg, naam = ontvangst_gegevens()
+        route = request.args.get("route", type=int)
+        regels, totalen, onderweg, naam = ontvangst_gegevens(route)
         import openpyxl
         wb = openpyxl.Workbook()
         ws = wb.active
@@ -1088,8 +1111,11 @@ def create_app(config=None):
         for v in db().execute("SELECT * FROM bescheiden_verkiezing ORDER BY datum DESC, id DESC"):
             d = dict(v)
             d["soorten"] = {r["soort_id"] for r in db().execute("SELECT soort_id FROM bescheiden_verkiezing_soort WHERE verkiezing_id=?", (v["id"],))}
+            d["bureaus"] = {r["stembureau_id"] for r in db().execute(
+                "SELECT stembureau_id FROM bescheiden_verkiezing_stembureau WHERE verkiezing_id=?", (v["id"],))}
             verk.append(d)
-        return render_template("beheer_bescheiden.html", soorten=soorten, verk=verk, categorieen=CATEGORIEEN,
+        return render_template("beheer_bescheiden.html", soorten=soorten, verk=verk,
+                               bureaus=db().execute("SELECT id, nummer, naam FROM stembureau ORDER BY nummer").fetchall(), categorieen=CATEGORIEEN,
                                module=instelling("bescheiden_module", "0") == "1", verplicht=bescheiden_verplicht(),
                                ontvangst=instelling("ontvangst_module", "0") == "1", bevestiging=instelling("bescheiden_bevestiging", "0") == "1",
                                b_onderwerp=instelling("bevestiging_onderwerp", "") or BEVESTIGING_ONDERWERP,
@@ -1169,6 +1195,14 @@ def create_app(config=None):
                     sid = c.execute("INSERT INTO bescheiden_verkiezing (naam, datum, actief) VALUES (?,?,1)", (naam, datum)).lastrowid
                 elif sid:
                     c.execute("UPDATE bescheiden_verkiezing SET naam=?, datum=?, actief=? WHERE id=?", (naam, datum, 1 if f.get("actief") else 0, sid))
+                if sid and actie == "verkiezing_opslaan":
+                    alle = f.get("bereik", "alle") != "selectie"
+                    c.execute("UPDATE bescheiden_verkiezing SET alle_stembureaus=? WHERE id=?", (1 if alle else 0, sid))
+                    c.execute("DELETE FROM bescheiden_verkiezing_stembureau WHERE verkiezing_id=?", (sid,))
+                    if not alle:
+                        for x in f.getlist("bureau"):
+                            if x.isdigit() and c.execute("SELECT 1 FROM stembureau WHERE id=?", (int(x),)).fetchone():
+                                c.execute("INSERT INTO bescheiden_verkiezing_stembureau (verkiezing_id, stembureau_id) VALUES (?,?)", (sid, int(x)))
                 if sid:
                     c.execute("DELETE FROM bescheiden_verkiezing_soort WHERE verkiezing_id=?", (sid,))
                     for x in f.getlist("soort"):
@@ -1445,6 +1479,10 @@ def create_app(config=None):
                 flash(str(e))
                 return redirect(url_for("beheer_import"))
             bestaand = {r["nummer"] for r in db().execute("SELECT nummer FROM stembureau")}
+            bekend = {r["naam"].strip().lower() for r in db().execute("SELECT naam FROM bescheiden_verkiezing")}
+            onbekend = sorted({n for i in items for n in i.get("verkiezingen", []) if n.lower() not in bekend})
+            if onbekend:
+                fouten = list(fouten) + [f"Verkiezing '{n}' bestaat nog niet (Beheer, Stembescheiden) en wordt overgeslagen." for n in onbekend]
             return render_template("import.html", voorbeeld=items, fouten=fouten,
                                    nieuw=sum(i["nummer"] not in bestaand for i in items),
                                    json_data=json.dumps(items))
@@ -1465,6 +1503,21 @@ def create_app(config=None):
                                 ON CONFLICT(nummer) DO UPDATE SET naam=excluded.naam, adres=excluded.adres,
                                 telefoon=excluded.telefoon, route_id=excluded.route_id""",
                              (i["nummer"], i["naam"], i["adres"], i["telefoon"], rid))
+            # kolom 'verkiezingen': genoemde verkiezingen gelden daarna alleen nog voor de stembureaus die ze noemen
+            vk = {r["naam"].strip().lower(): r["id"] for r in db().execute("SELECT id, naam FROM bescheiden_verkiezing")}
+            genoemd = {n.lower() for i in items for n in i.get("verkiezingen", []) if n.lower() in vk}
+            for n in genoemd:
+                db().execute("UPDATE bescheiden_verkiezing SET alle_stembureaus=0 WHERE id=?", (vk[n],))
+            for i in items:
+                if not genoemd:
+                    break
+                sbid = db().execute("SELECT id FROM stembureau WHERE nummer=?", (i["nummer"],)).fetchone()["id"]
+                eigen = {n.lower() for n in i.get("verkiezingen", [])}
+                for n in genoemd:
+                    if n in eigen:
+                        db().execute("INSERT OR IGNORE INTO bescheiden_verkiezing_stembureau VALUES (?,?)", (vk[n], sbid))
+                    else:
+                        db().execute("DELETE FROM bescheiden_verkiezing_stembureau WHERE verkiezing_id=? AND stembureau_id=?", (vk[n], sbid))
             audit(f"import van {len(items)} stembureaus")
             flash(f"{len(items)} stembureaus geïmporteerd.")
             return redirect(url_for("beheer_stembureaus"))

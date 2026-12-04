@@ -1,4 +1,5 @@
 """Import van stembureaus en routes uit CSV of Excel (.xlsx)."""
+import re
 import csv
 import io
 import zipfile
@@ -15,6 +16,7 @@ ALIASSEN = {
     "plaats": ["plaats", "woonplaats"],
     "telefoon": ["telefoon", "telefoonnummer", "tel", "voorzitter"],
     "route": ["route", "routenummer"],
+    "verkiezingen": ["verkiezingen", "verkiezing"],
 }
 
 
@@ -122,18 +124,19 @@ def verwerk(rijen):
             except ValueError:
                 fouten.append(f"Regel {regel}: ongeldige route '{g('route')}'")
         uit.append({"nummer": nr, "naam": g("naam"), "adres": adres,
-                    "telefoon": _telefoon(g("telefoon")), "route": route})
+                    "telefoon": _telefoon(g("telefoon")), "route": route,
+                    "verkiezingen": [x.strip() for x in re.split(r"[;|/]", g("verkiezingen")) if x.strip()]})
     return uit, fouten
 
 
-KOLOMMEN_SJABLOON = ["nummer", "naam", "straat", "huisnummer", "toevoeging", "postcode", "plaats", "telefoon", "route"]
+KOLOMMEN_SJABLOON = ["nummer", "naam", "straat", "huisnummer", "toevoeging", "postcode", "plaats", "telefoon", "route", "verkiezingen"]
 _VOORBEELD = [
-    (1, "Voorbeeldschool De Regenboog", "Voorbeeldstraat", 12, "", "1234 AB", "Voorbeeldstad", "0612345678", 1),
-    (2, "Buurthuis Het Plein", "Marktplein", 3, "A", "1234 AC", "Voorbeeldstad", "0687654321", 1),
-    (3, "Sporthal Noord", "Sportlaan", 100, "", "1235 CD", "Voorbeeldstad", "0611223344", 2),
-    (4, "Bibliotheek Centrum", "Kerkstraat", 7, "", "1236 EF", "Voorbeeldstad", "0655667788", 2),
-    (5, "Dorpshuis De Hoek", "Dorpsweg", 21, "B", "1237 GH", "Voorbeelddorp", "0699887766", 3),
-    (6, "Gemeentehuis (balie)", "Raadhuisplein", 1, "", "1238 JK", "Voorbeeldstad", "", ""),
+    (1, "Voorbeeldschool De Regenboog", "Voorbeeldstraat", 12, "", "1234 AB", "Voorbeeldstad", "0612345678", 1, "Gemeenteraad; Referendum"),
+    (2, "Buurthuis Het Plein", "Marktplein", 3, "A", "1234 AC", "Voorbeeldstad", "0687654321", 1, "Gemeenteraad; Referendum"),
+    (3, "Sporthal Noord", "Sportlaan", 100, "", "1235 CD", "Voorbeeldstad", "0611223344", 2, "Gemeenteraad"),
+    (4, "Bibliotheek Centrum", "Kerkstraat", 7, "", "1236 EF", "Voorbeeldstad", "0655667788", 2, "Gemeenteraad"),
+    (5, "Dorpshuis De Hoek", "Dorpsweg", 21, "B", "1237 GH", "Voorbeelddorp", "0699887766", 3, "Gemeenteraad; Referendum"),
+    (6, "Gemeentehuis (balie)", "Raadhuisplein", 1, "", "1238 JK", "Voorbeeldstad", "", "", ""),
 ]
 
 
@@ -150,7 +153,7 @@ def maak_sjabloon(met_voorbeeld=False):
     for c in ws[1]:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="0B2A5B")
-    for kol, breedte in zip("ABCDEFGHI", (10, 34, 22, 12, 12, 11, 16, 15, 8)):
+    for kol, breedte in zip("ABCDEFGHIJ", (10, 34, 22, 12, 12, 11, 16, 15, 8, 28)):
         ws.column_dimensions[kol].width = breedte
     # postcode, toevoeging en telefoon als tekst, zodat een voorloopnul of '1A' niet wordt aangepast (ook voor lege rijen)
     for letter in "EFH":
@@ -169,6 +172,7 @@ def maak_sjabloon(met_voorbeeld=False):
         ("straat, huisnummer, toevoeging, postcode, plaats", "nee", "Worden samengevoegd tot één adres, dat de chauffeur gebruikt om te navigeren. Je kunt in plaats daarvan ook één kolom 'adres' gebruiken."),
         ("telefoon", "nee", "Het telefoonnummer van de voorzitter. Laat de cel op tekst staan, anders verdwijnt de eerste 0. Zonder nummer verschijnt de knop Bel voorzitter niet."),
         ("route", "nee", "Het routenummer waaraan het stembureau vast gekoppeld wordt. Routes tot en met het hoogste nummer in het bestand worden bij het importeren automatisch aangemaakt. Laat leeg als je dat later in het portaal wilt doen."),
+        ("verkiezingen", "nee", "Alleen nodig als niet elke verkiezing op elk stembureau is (module Stembescheiden). Zet de namen van de verkiezingen die op dit stembureau gelden achter elkaar, gescheiden door een puntkomma, bijvoorbeeld 'Gemeenteraad; Referendum'. De namen moeten gelijk zijn aan de verkiezingen die je in Beheer → Stembescheiden hebt aangemaakt. Een verkiezing die in het bestand wordt genoemd, geldt na het importeren alleen nog voor de stembureaus die hem noemen; verkiezingen die je niet noemt blijven ongewijzigd. Zonder deze kolom verandert er niets."),
     ]
     if met_voorbeeld:
         regels += [("",), ("Alle namen, adressen en nummers op het tabblad 'Stembureaus' zijn verzonnen.",)]

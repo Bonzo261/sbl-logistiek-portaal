@@ -33,11 +33,17 @@
 <label class="klein">standaard <input name="standaard" value="0" size="3" inputmode="numeric"></label><button>Toevoegen</button></form></div>
 
 <div class="kaart"><h2>Verkiezingen van de dag</h2>
-<p class="klein">Maak per verkiezing een regel aan en kies welke soorten daarbij horen. Alleen actieve verkiezingen verschijnen bij de chauffeur.</p>
+<p class="klein">Maak per verkiezing een regel aan en kies welke soorten daarbij horen. Alleen actieve verkiezingen verschijnen bij de chauffeur. Een nieuwe verkiezing geldt voor alle stembureaus; beperken doe je na het aanmaken, of via de kolom 'verkiezingen' bij het importeren.</p>
 {% for v in verk %}<form method="post" class="kaart" style="margin:8px 0"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ v.id }}">
 <div class="rij" style="align-items:center"><input name="naam" value="{{ v.naam }}" maxlength="80" size="26" required><input type="date" name="datum" value="{{ v.datum }}" required>
 <label class="klein"><input type="checkbox" name="actief" value="1" {{ 'checked' if v.actief }}> actief</label></div>
 <p class="klein">{% for x in soorten %}<label style="margin-right:12px"><input type="checkbox" name="soort" value="{{ x.id }}" {{ 'checked' if x.id in v.soorten }}> {{ x.naam }}</label>{% endfor %}{% if not soorten %}Voeg eerst soorten toe.{% endif %}</p>
+<p class="klein"><b>Geldt voor:</b>
+<label><input type="radio" name="bereik" value="alle" {{ 'checked' if v.alle_stembureaus }}> alle stembureaus</label>
+<label><input type="radio" name="bereik" value="selectie" {{ 'checked' if not v.alle_stembureaus }}> alleen geselecteerde ({{ v.bureaus|length }})</label></p>
+<details class="plus"><summary>Stembureaus kiezen</summary>
+<p class="klein"><a href="#" onclick="this.closest('details').querySelectorAll('input').forEach(function(i){i.checked=true});return false">alles aan</a> · <a href="#" onclick="this.closest('details').querySelectorAll('input').forEach(function(i){i.checked=false});return false">alles uit</a></p>
+<p class="klein">{% for sb in bureaus %}<label style="margin-right:12px;white-space:nowrap"><input type="checkbox" name="bureau" value="{{ sb.id }}" {{ 'checked' if sb.id in v.bureaus }}> {{ sb.nummer }}{% if sb.naam %} {{ sb.naam }}{% endif %}</label>{% endfor %}{% if not bureaus %}Er zijn nog geen stembureaus.{% endif %}</p></details>
 <button name="actie" value="verkiezing_opslaan">Opslaan</button> <button name="actie" value="verkiezing_verwijder" class="rood" formnovalidate onclick="return confirm('Verkiezing verwijderen?')">Verwijderen</button></form>{% endfor %}
 <form method="post" class="kaart" style="margin:8px 0"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="verkiezing_toevoegen">
 <div class="rij" style="align-items:center"><input name="naam" placeholder="Nieuwe verkiezing, bijv. Gemeenteraad" maxlength="80" size="26" required><input type="date" name="datum" value="{{ vandaag }}" required></div>
