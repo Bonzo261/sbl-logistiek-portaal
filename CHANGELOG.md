@@ -9,6 +9,8 @@ Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a 
 - Optioneel (standaard uit): sms versturen via je eigen sms-gateway. De voorzitter krijgt een sms als de chauffeur accepteert en de chauffeur bij een nieuwe opdracht, ieder apart aan te zetten. Het portaal heeft een wachtrij en aparte gateway-sleutel; de gateway haalt de berichten op. Nummers en teksten worden na verzending gewist. Chauffeurs kunnen hun eigen nummer invullen op hun accountpagina. Met een testsms controleer je de koppeling.
 - Stembescheiden: een verkiezing kan voor alle of alleen voor geselecteerde stembureaus gelden (vinkjes onder Beheer → Stembescheiden, of via de optionele kolom `verkiezingen` bij het importeren van stembureaus; ook in het sjabloon).
 - Ontvangst op de centrale locatie: filter op route, zodat je de inhoud van één busje in één keer ziet en afhandelt; de totalen en de Excel volgen het filter.
+### Gewijzigd
+- De binnenkomsttijd van een stembureaunummer blijft tijdens het hele proces zichtbaar: bij toegewezen, onderweg en klaar in het portaal, op de routepagina van de chauffeur en op de pagina Ontvangst.
 
 ## [1.5.0] – 2026-12-03
 ### Beveiliging

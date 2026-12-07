@@ -21,7 +21,7 @@
 {% if toegewezen %}<h2>Wacht op acceptatie ({{ toegewezen|length }})</h2>
 {% for b in toegewezen %}<div class="kaart" {% if b.niveau == 'rood' %}style="border:3px solid #dc2626;background:#fee2e2"{% elif b.niveau == 'oranje' %}style="border:3px solid #f59e0b;background:#fef3c7"{% endif %}>
  {% if b.niveau %}<strong style="color:{{ '#b91c1c' if b.niveau == 'rood' else '#b45309' }}">⚠ Nog niet geaccepteerd na {{ b.min }} min – bel de chauffeur of verplaats de opdracht</strong><br>{% endif %}
- <strong>Stembureau {{ b.sb_nummer }} – {{ b.sb_naam }}</strong> → route {{ b.route_nummer }} <span class="klein">· toegewezen {{ b.onderweg_op|tijdstip }} ({{ b.min }} min geleden)</span><br><span class="klein">{{ b.adres }}</span>
+ <strong>Stembureau {{ b.sb_nummer }} – {{ b.sb_naam }}</strong> → route {{ b.route_nummer }} <span class="klein">· binnengekomen {{ b.ontvangen|tijdstip }} · toegewezen {{ b.onderweg_op|tijdstip }} ({{ b.min }} min geleden)</span><br><span class="klein">{{ b.adres }}</span>
  <form method="post" action="{{ url_for('bericht_route', bid=b.id) }}" class="rij">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <select name="route_id">{% for r in routes %}<option value="{{ r.id }}" {% if r.id == b.route_id %}selected{% endif %}>Route {{ r.nummer }}</option>{% endfor %}</select>
@@ -31,12 +31,12 @@
 </div>{% endfor %}{% endif %}
 <h2>Onderweg ({{ onderweg|length }})</h2>
 {% for b in onderweg %}<div class="kaart rij">
- <div><strong>Stembureau {{ b.sb_nummer }} – {{ b.sb_naam }}</strong> → route {{ b.route_nummer }}<br><span class="klein">{{ b.adres }}</span></div>
+ <div><strong>Stembureau {{ b.sb_nummer }} – {{ b.sb_naam }}</strong> → route {{ b.route_nummer }}<br><span class="klein">{{ b.adres }} · binnengekomen {{ b.ontvangen|tijdstip }}</span></div>
  <span class="sp"></span>
  <form method="post" action="{{ url_for('bericht_klaar', bid=b.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="terug" value="{{ url_for('portaal') }}"><button class="groen">Klaar</button></form>
 </div>{% else %}<p class="klein">Niets onderweg.</p>{% endfor %}
 <h2>Klaar (laatste 20)</h2>
-<table>{% for b in klaar %}<tr><td>{{ b.sb_nummer or b.tekst }}</td><td>{{ b.sb_naam }}</td><td>route {{ b.route_nummer }}</td><td>{{ b.klaar_op|tijdstip }}</td>{% if bescheiden_module %}<td class="klein">{{ besch.get(b.id) or '–' }}</td><td><a href="{{ url_for('bericht_bescheiden', bid=b.id) }}">Stembescheiden</a></td>{% endif %}</tr>{% endfor %}</table>
+<table>{% for b in klaar %}<tr><td>{{ b.sb_nummer or b.tekst }}</td><td>{{ b.sb_naam }}</td><td>route {{ b.route_nummer }}</td><td class="klein" title="binnengekomen">{{ b.ontvangen|tijdstip }} →</td><td>{{ b.klaar_op|tijdstip }}</td>{% if bescheiden_module %}<td class="klein">{{ besch.get(b.id) or '–' }}</td><td><a href="{{ url_for('bericht_bescheiden', bid=b.id) }}">Stembescheiden</a></td>{% endif %}</tr>{% endfor %}</table>
 </div>
 <script>
 (function(){

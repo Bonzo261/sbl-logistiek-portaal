@@ -10,11 +10,11 @@
 <div class="kaart"><form method="get" class="rij"><input name="q" value="{{ q }}" placeholder="Zoek stembureaunummer of naam" inputmode="search" style="flex:1 1 12rem">
 {% if routelijst|length > 1 or route %}<select name="route" onchange="this.form.submit()"><option value="">Alle routes</option>{% for n in routelijst %}<option value="{{ n }}" {{ 'selected' if route == n }}>Route {{ n }}</option>{% endfor %}</select>{% endif %}
 <select name="toon" onchange="this.form.submit()">{% for k, n in [('open','Nog te ontvangen'),('afwijking','Afwijkingen'),('ontvangen','Ontvangen'),('alles','Alles')] %}<option value="{{ k }}" {{ 'selected' if toon == k }}>{{ n }}</option>{% endfor %}</select><button>Zoeken</button></form>
-<table><tr><th>Stembureau</th><th>Route</th><th>Opgegeven</th><th>Status</th><th></th></tr>
-{% for x in rijen %}<tr><td>{{ x.nummer or '?' }} – {{ x.naam }}</td><td>{{ x.route or '–' }}</td>
+<table><tr><th>Stembureau</th><th>Binnengekomen</th><th>Route</th><th>Opgegeven</th><th>Status</th><th></th></tr>
+{% for x in rijen %}<tr><td>{{ x.nummer or '?' }} – {{ x.naam }}</td><td class="klein">{{ x.binnen|tijdstip }}</td><td>{{ x.route or '–' }}</td>
 <td class="klein">{{ x.tekst_opgegeven or 'geen opgave' }}</td>
 <td>{% if x.status == 'open' %}<span class="grijs">te ontvangen</span>{% elif x.status == 'ontvangen' %}<span class="groen">✓ klopt</span>{% else %}<span class="rood">afwijking</span><br><span class="klein">ontvangen: {{ x.tekst_ontvangen }}</span>{% endif %}{% if x.opmerking %}<br><span class="klein">“{{ x.opmerking }}”</span>{% endif %}</td>
 <td class="rij" style="flex-wrap:nowrap">{% if x.status == 'open' and x.opgegeven %}<form method="post" action="{{ url_for('bericht_ontvangst', bid=x.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="terug" value="{{ huidig }}"><button name="actie" value="klopt" class="groen">Klopt</button></form>{% endif %}
 <a class="knop grijs" href="{{ url_for('bericht_ontvangst', bid=x.id, terug=huidig) }}">{{ 'Wijzigen' if x.status != 'open' else 'Aantallen' }}</a></td></tr>
-{% else %}<tr><td colspan="5">Geen opdrachten in deze weergave ({{ totaal_klaar }} afgerond).</td></tr>{% endfor %}</table></div>
+{% else %}<tr><td colspan="6">Geen opdrachten in deze weergave ({{ totaal_klaar }} afgerond).</td></tr>{% endfor %}</table></div>
 {% if gebruiker.rol != 'ontvanger' %}<p><a class="knop grijs" href="{{ url_for('ontvangst_excel', route=route) }}">Excel downloaden</a></p>{% endif %}{% endblock %}

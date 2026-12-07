@@ -1095,7 +1095,7 @@ def create_app(config=None):
         ont = {r["bericht_id"]: r for r in c.execute("SELECT * FROM ontvangst")}
         onderweg = c.execute("""SELECT COUNT(*) n FROM bericht b LEFT JOIN route rt ON rt.id=b.route_id
                                 WHERE b.status='onderweg' AND (? IS NULL OR rt.nummer=?)""", (route, route)).fetchone()["n"]
-        for r in c.execute("""SELECT b.id, b.klaar_op, s.nummer, s.naam, rt.nummer AS route FROM bericht b
+        for r in c.execute("""SELECT b.id, b.ontvangen, b.klaar_op, s.nummer, s.naam, rt.nummer AS route FROM bericht b
                               LEFT JOIN stembureau s ON s.id=b.stembureau_id LEFT JOIN route rt ON rt.id=b.route_id
                               WHERE b.status='klaar' AND (? IS NULL OR rt.nummer=?)
                               ORDER BY b.klaar_op DESC, b.id DESC""", (route, route)):
@@ -1107,7 +1107,7 @@ def create_app(config=None):
                 status = "afwijking"
             else:
                 status = "ontvangen"
-            regels.append({"id": r["id"], "nummer": r["nummer"], "naam": r["naam"] or "", "route": r["route"], "klaar": r["klaar_op"] or "",
+            regels.append({"id": r["id"], "binnen": r["ontvangen"] or "", "nummer": r["nummer"], "naam": r["naam"] or "", "route": r["route"], "klaar": r["klaar_op"] or "",
                            "status": status, "opgegeven": op, "ontvangen": on, "opmerking": o["opmerking"] if o else "",
                            "door": o["door"] if o else "", "ontvangen_op": o["ontvangen_op"] if o else ""})
             for k, a in op.items():

@@ -1602,3 +1602,20 @@ def test_testsms(client):
     # te snel achter elkaar
     post(c, "/beheer/sms-uit", {"actie": "test", "nummer": "0612345678"}, "/beheer/koppelingen")
     assert "Wacht even" in post(c, "/beheer/sms-uit", {"actie": "test", "nummer": "0612345678"}, "/beheer/koppelingen", follow_redirects=True).get_data(as_text=True)
+
+
+def test_binnenkomsttijd_blijft_zichtbaar(client):
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School 5", "adres": "x", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
+    post(c, "/beheer/gebruikers/nieuw", {"naam": "rijder", "wachtwoord": "chauffeur-ww-123", "rol": "chauffeur", "route_id": "1"}, "/beheer/gebruikers")
+    k = sleutel(c)
+    c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
+    post(c, "/bericht/1/route", {"route_id": "1"}, "/portaal")
+    assert "binnengekomen" in c.get("/portaal").get_data(as_text=True)   # onderweg
+    ch = c.application.test_client()
+    post(ch, "/login", {"naam": "rijder", "wachtwoord": "chauffeur-ww-123"})
+    assert "binnengekomen" in ch.get("/route/1").get_data(as_text=True)
+    post(c, "/bericht/1/klaar", {}, "/portaal")
+    assert "binnengekomen" in c.get("/portaal").get_data(as_text=True)   # klaar-tabel
