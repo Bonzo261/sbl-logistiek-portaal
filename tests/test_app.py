@@ -1557,3 +1557,26 @@ def test_sms_versturen_optioneel(client):
     # uitzetten leegt de wachtrij en stopt de uitlevering
     post(c, "/beheer/sms-uit", {"actie": "opslaan"}, "/beheer/koppelingen")
     assert n_sms() == 0 and c.get("/api/v1/gateway/uitgaand", headers=h).get_json() == {"berichten": []}
+
+
+def test_chauffeur_vult_zelf_nummer_in(client):
+    import sqlite3
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
+    post(c, "/beheer/gebruikers/nieuw", {"naam": "rijder", "wachtwoord": "chauffeur-ww-123", "rol": "chauffeur", "route_id": "1"}, "/beheer/gebruikers")
+    ch = c.application.test_client()
+    post(ch, "/login", {"naam": "rijder", "wachtwoord": "chauffeur-ww-123"})
+    # module uit: geen veld en niet toegestaan
+    assert "Sms bij een nieuwe opdracht" not in ch.get("/account").get_data(as_text=True)
+    assert post(ch, "/account/telefoon", {"telefoon": "0612345678"}, "/account").status_code == 403
+    post(c, "/beheer/sms-uit", {"actie": "opslaan", "module": "1", "chauffeur": "1"}, "/beheer/koppelingen")
+    assert "Sms bij een nieuwe opdracht" in ch.get("/account").get_data(as_text=True)
+    assert "geen geldig" in post(ch, "/account/telefoon", {"telefoon": "abc"}, "/account", follow_redirects=True).get_data(as_text=True)
+    post(ch, "/account/telefoon", {"telefoon": "06 12 34 56 78"}, "/account")
+    tel = lambda: sqlite3.connect(c.application.config["DATABASE"]).execute("SELECT telefoon FROM gebruiker WHERE naam='rijder'").fetchone()[0]
+    assert tel() == "+31612345678"
+    post(ch, "/account/telefoon", {"telefoon": ""}, "/account")
+    assert tel() == ""
+    # een coördinator/beheerder gebruikt dit niet
+    assert post(c, "/account/telefoon", {"telefoon": "0612345678"}, "/account").status_code == 403

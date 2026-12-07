@@ -53,3 +53,6 @@ Gebruik het portaal alleen voor je werk: de gegevens van stembureaus en voorzitt
 
 ## E-mailadres van de voorzitter (optioneel)
 Als de beheerder dit heeft aangezet, kun je bij het invullen van de aantallen het e-mailadres van de voorzitter invullen. De voorzitter krijgt dan na **Opslaan en klaar** een bevestiging van wat je hebt meegenomen. Je mag het veld leeggelaten. Het adres wordt niet bewaard.
+
+## Sms bij een nieuwe opdracht (alleen als je organisatie dit aanzet)
+Wil je een sms krijgen zodra er een nieuwe opdracht voor jouw route is, vul dan je mobiele nummer in op je accountpagina (tik op je naam rechtsboven). Dat is vrijwillig. In de sms staan geen stembureaugegevens; je opent het portaal om de opdracht te zien. Wis het nummer om geen sms meer te krijgen.

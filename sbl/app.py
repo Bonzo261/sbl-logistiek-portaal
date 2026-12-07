@@ -353,7 +353,8 @@ def create_app(config=None):
         return render_template("account.html", geheim=geheim, n_herstel=n_herstel,
                                uri=totp.uri(geheim, g.gebruiker["naam"]) if geheim else None,
                                qr=totp.qr_svg(totp.uri(geheim, g.gebruiker["naam"])) if geheim else None,
-                               verplicht=app.config["TWEEFA_VERPLICHT"] and g.gebruiker["rol"] in ("beheerder", "coordinator"))
+                               verplicht=app.config["TWEEFA_VERPLICHT"] and g.gebruiker["rol"] in ("beheerder", "coordinator"),
+                               sms_eigen=g.gebruiker["rol"] == "chauffeur" and sms_uit_aan("chauffeur"))
 
     @app.post("/account/2fa/start")
     def tweefa_start():
@@ -1712,6 +1713,21 @@ def create_app(config=None):
             abort(403)
         fout = sla_email_op(g.gebruiker["id"], request.form.get("email", ""))
         flash(fout or "E-mailadres opgeslagen.")
+        return redirect(url_for("account"))
+
+    @app.post("/account/telefoon")
+    def account_telefoon():
+        """Een chauffeur vult zelf het nummer in waarop hij een sms bij een nieuwe opdracht wil krijgen (leeg = geen sms)."""
+        if not g.gebruiker or g.gebruiker["rol"] != "chauffeur" or not sms_uit_aan("chauffeur"):
+            abort(403)
+        ruw = request.form.get("telefoon", "").strip()
+        nr = sms_nummer(ruw) if ruw else ""
+        if ruw and not nr:
+            flash("Dit is geen geldig telefoonnummer.")
+        else:
+            db().execute("UPDATE gebruiker SET telefoon=? WHERE id=?", (nr, g.gebruiker["id"]))
+            audit("telefoonnummer voor sms " + ("ingesteld" if nr else "verwijderd") + " (door de chauffeur zelf)")
+            flash("Telefoonnummer opgeslagen. Je krijgt een sms bij een nieuwe opdracht." if nr else "Telefoonnummer verwijderd: je krijgt geen sms meer.")
         return redirect(url_for("account"))
 
     @app.post("/beheer/gebruikers/<int:uid>/email")
