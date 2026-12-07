@@ -81,6 +81,15 @@ def migreer(c):
         c.execute("ALTER TABLE bericht ADD COLUMN geaccepteerd_op TEXT")
     if "volgorde" not in {k[1] for k in c.execute("PRAGMA table_info(bericht)")}:
         c.execute("ALTER TABLE bericht ADD COLUMN volgorde INTEGER")
+    # sms_uit: id's mogen nooit hergebruikt worden (een gateway onthoudt welke id's hij al heeft verstuurd)
+    r = c.execute("SELECT sql FROM sqlite_master WHERE name='sms_uit'").fetchone()
+    if r and "AUTOINCREMENT" not in r[0]:
+        c.execute("DROP TABLE sms_uit")
+        c.execute("""CREATE TABLE IF NOT EXISTS sms_uit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, aan TEXT NOT NULL DEFAULT '', tekst TEXT NOT NULL DEFAULT '',
+  soort TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'wacht',
+  aangemaakt REAL NOT NULL, lease REAL NOT NULL DEFAULT 0
+)""")
     if "telefoon" not in {k[1] for k in c.execute("PRAGMA table_info(gebruiker)")}:
         c.execute("ALTER TABLE gebruiker ADD COLUMN telefoon TEXT NOT NULL DEFAULT ''")
     if "alle_stembureaus" not in {k[1] for k in c.execute("PRAGMA table_info(bescheiden_verkiezing)")}:

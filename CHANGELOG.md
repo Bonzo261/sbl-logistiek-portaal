@@ -11,6 +11,8 @@ Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a 
 - Ontvangst op de centrale locatie: filter op route, zodat je de inhoud van één busje in één keer ziet en afhandelt; de totalen en de Excel volgen het filter.
 ### Gewijzigd
 - De binnenkomsttijd van een stembureaunummer blijft tijdens het hele proces zichtbaar: bij toegewezen, onderweg en klaar in het portaal, op de routepagina van de chauffeur en op de pagina Ontvangst.
+### Opgelost
+- Sms versturen: een nieuw bericht in de wachtrij kreeg hetzelfde id als een eerder verstuurd bericht, waardoor een gateway het als "al verstuurd" kon overslaan. Id's worden nu nooit meer hergebruikt.
 
 ## [1.5.0] – 2026-12-03
 ### Beveiliging

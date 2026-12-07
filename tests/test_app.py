@@ -1619,3 +1619,20 @@ def test_binnenkomsttijd_blijft_zichtbaar(client):
     assert "binnengekomen" in ch.get("/route/1").get_data(as_text=True)
     post(c, "/bericht/1/klaar", {}, "/portaal")
     assert "binnengekomen" in c.get("/portaal").get_data(as_text=True)   # klaar-tabel
+
+
+def test_sms_id_wordt_niet_hergebruikt(client):
+    import sqlite3
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/sms-uit", {"actie": "opslaan", "module": "1"}, "/beheer/koppelingen")
+    db = c.application.config["DATABASE"]
+    gk = sqlite3.connect(db).execute("SELECT value FROM instelling WHERE key='gateway_sleutel'").fetchone()[0]
+    h = {"Authorization": f"Bearer {gk}"}
+    ids = []
+    for _ in range(3):
+        sqlite3.connect(db).execute("INSERT INTO sms_uit (aan,tekst,aangemaakt) VALUES ('+31612345678','x',1e12)").connection.commit()
+        b = c.get("/api/v1/gateway/uitgaand", headers=h).get_json()["berichten"]
+        ids.append(b[0]["id"])
+        c.post(f"/api/v1/gateway/uitgaand/{b[0]['id']}", json={"status": "verstuurd"}, headers=h)
+    assert len(set(ids)) == 3
