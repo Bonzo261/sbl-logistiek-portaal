@@ -1580,3 +1580,25 @@ def test_chauffeur_vult_zelf_nummer_in(client):
     assert tel() == ""
     # een coördinator/beheerder gebruikt dit niet
     assert post(c, "/account/telefoon", {"telefoon": "0612345678"}, "/account").status_code == 403
+
+
+def test_testsms(client):
+    c = client
+    maak_admin(c)
+    # module uit: geweigerd
+    assert "Zet eerst" in post(c, "/beheer/sms-uit", {"actie": "test", "nummer": "0612345678"}, "/beheer/koppelingen", follow_redirects=True).get_data(as_text=True)
+    post(c, "/beheer/sms-uit", {"actie": "opslaan", "module": "1"}, "/beheer/koppelingen")
+    import sqlite3
+    db = c.application.config["DATABASE"]
+    gk = sqlite3.connect(db).execute("SELECT value FROM instelling WHERE key='gateway_sleutel'").fetchone()[0]
+    h = {"Authorization": f"Bearer {gk}"}
+    assert "geldig" in post(c, "/beheer/sms-uit", {"actie": "test", "nummer": "abc"}, "/beheer/koppelingen", follow_redirects=True).get_data(as_text=True)
+    post(c, "/beheer/sms-uit", {"actie": "test", "nummer": "06 12345678"}, "/beheer/koppelingen")
+    uit = c.get("/api/v1/gateway/uitgaand", headers=h).get_json()["berichten"]
+    assert len(uit) == 1 and uit[0]["aan"] == "+31612345678" and "Testbericht" in uit[0]["tekst"]
+    assert "wacht op de gateway" in c.get("/beheer/koppelingen").get_data(as_text=True)
+    c.post(f"/api/v1/gateway/uitgaand/{uit[0]['id']}", json={"status": "verstuurd"}, headers=h)
+    assert "verstuurd om" in c.get("/beheer/koppelingen").get_data(as_text=True)
+    # te snel achter elkaar
+    post(c, "/beheer/sms-uit", {"actie": "test", "nummer": "0612345678"}, "/beheer/koppelingen")
+    assert "Wacht even" in post(c, "/beheer/sms-uit", {"actie": "test", "nummer": "0612345678"}, "/beheer/koppelingen", follow_redirects=True).get_data(as_text=True)

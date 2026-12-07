@@ -811,6 +811,9 @@ def create_app(config=None):
         st = (request.get_json(silent=True) or {}).get("status")
         if st not in ("verstuurd", "mislukt"):
             abort(400)
+        r = db().execute("SELECT soort FROM sms_uit WHERE id=?", (sid,)).fetchone()
+        if r and r["soort"] == "test":
+            zet_instelling("sms_test_resultaat", f"{'verstuurd' if st == 'verstuurd' else 'mislukt'} om {nu(app)[11:16]}")
         if st == "verstuurd":
             db().execute("DELETE FROM sms_uit WHERE id=?", (sid,))
         else:  # nummer en tekst direct wissen; alleen de mislukte status blijft kort staan
@@ -825,6 +828,19 @@ def create_app(config=None):
         if actie == "sleutel":
             zet_instelling("gateway_sleutel", secrets.token_urlsafe(24))
             audit("sleutel voor sms-gateway vernieuwd")
+        elif actie == "test":
+            nr = sms_nummer(f.get("nummer", "").strip())
+            if not sms_uit_aan():
+                flash("Zet eerst sms versturen aan en sla op.")
+            elif not nr:
+                flash("Vul een geldig telefoonnummer in.")
+            elif db().execute("SELECT 1 FROM sms_uit WHERE soort='test' AND aangemaakt>?", (time.time() - 20,)).fetchone():
+                flash("Wacht even met een volgende testsms.")
+            else:
+                sms_klaarzetten(nr, "Testbericht van het portaal. Sms versturen werkt.", "test")
+                zet_instelling("sms_test_resultaat", "klaargezet, wacht op de gateway")
+                audit("testsms klaargezet")
+                flash("Testsms klaargezet. De gateway verstuurt hem binnen enkele seconden; het resultaat zie je hieronder.")
         elif actie == "opslaan":
             zet_instelling("sms_uit_module", "1" if f.get("module") else "0")
             zet_instelling("sms_voorzitter", "1" if f.get("voorzitter") else "0")
@@ -1500,7 +1516,7 @@ def create_app(config=None):
                                sms_chauffeur=instelling("sms_chauffeur", "0") == "1", gateway_sleutel=instelling("gateway_sleutel"),
                                sms_tekst_voorzitter=instelling("sms_tekst_voorzitter", "") or SMS_VOORZITTER,
                                sms_tekst_chauffeur=instelling("sms_tekst_chauffeur", "") or SMS_CHAUFFEUR,
-                               gateway_laatst=gateway_laatst_tekst())
+                               gateway_laatst=gateway_laatst_tekst(), sms_test_resultaat=instelling("sms_test_resultaat", ""))
 
     @app.post("/beheer/routes")
     @rol_vereist("beheerder")
