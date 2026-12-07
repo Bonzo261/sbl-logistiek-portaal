@@ -1,5 +1,19 @@
 {% extends "basis.html" %}{% block inhoud %}{% include "_beheer_tabs.html" %}
 <h1>Koppelingen</h1>
+<div class="kaart"><h2>Sms versturen (optioneel)</h2>
+<p class="klein">Standaard uit. Aan: het portaal kan korte sms'jes laten versturen door je eigen sms-gateway (Android-app of Raspberry Pi). De gateway haalt ze zelf op; het portaal belt niet naar buiten. Telefoonnummers en teksten staan alleen kort in de wachtrij en worden na verzending gewist. Gebruik dit alleen als je er een grondslag voor hebt en betrokkenen hierover zijn geïnformeerd (zie het privacydocument).</p>
+<form method="post" action="{{ url_for('beheer_sms_uit') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="opslaan">
+<p><label><input type="checkbox" name="module" value="1" {{ 'checked' if sms_uit }}> Sms versturen aanzetten</label></p>
+<p><label><input type="checkbox" name="voorzitter" value="1" {{ 'checked' if sms_voorzitter }}> Voorzitter krijgt een sms als de chauffeur de opdracht accepteert (het nummer uit het stembureau)</label></p>
+<input name="tekst_voorzitter" value="{{ sms_tekst_voorzitter }}" maxlength="300" style="width:100%"><p class="klein">Velden: {nummer}, {naam}</p>
+<p><label><input type="checkbox" name="chauffeur" value="1" {{ 'checked' if sms_chauffeur }}> Chauffeur krijgt een sms bij een nieuwe opdracht (nummers vul je in onder Chauffeurs)</label></p>
+<input name="tekst_chauffeur" value="{{ sms_tekst_chauffeur }}" maxlength="300" style="width:100%">
+<p><button>Opslaan</button></p></form>
+{% if sms_uit and gateway_sleutel %}<h3>Koppelen met de gateway</h3>
+<p class="klein">Vul in de gateway (Instellingen, sms versturen via het portaal) deze twee gegevens in. Laatst gezien: <b>{{ gateway_laatst }}</b>.</p>
+<p>URL: <code style="word-break:break-all">{{ request.url_root }}api/v1/gateway/uitgaand</code></p>
+<p>Sleutel: <code style="word-break:break-all">{{ gateway_sleutel }}</code></p>
+<form method="post" action="{{ url_for('beheer_sms_uit') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="sleutel"><button class="grijs" onclick="return confirm('De gateway moet daarna de nieuwe sleutel krijgen. Doorgaan?')">Nieuwe sleutel</button></form>{% endif %}</div>
 <div class="kaart"><h2>Sms-ontvangst en bewaking</h2>
 {% set g = gateway %}{% macro leeftijd(s) %}{% if s < 90 %}{{ s }} seconden{% elif s < 5400 %}{{ (s/60)|round|int }} minuten{% else %}{{ (s/3600)|round(1) }} uur{% endif %}{% endmacro %}
 <p><b>Gateway:</b> {% if g.toestand == 'ok' %}<span style="color:var(--succes)">● verbonden</span>{% elif g.toestand == 'storing' %}<span style="color:var(--gevaar)">● storing</span>{% else %}<span style="color:#475569">● nog geen heartbeat ontvangen</span>{% endif %}<br>

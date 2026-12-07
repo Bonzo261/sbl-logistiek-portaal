@@ -12,6 +12,8 @@ Dit document beschrijft welke gegevens het portaal verwerkt en hoe het die besch
 | Stembescheiden (optioneel): aantallen per opdracht, verkiezing en soort | tabellen `bescheiden_*` | Alleen aantallen, geen persoonsgegevens. Verdwijnt met het bericht bij *Opruimen* |
 | Logboek: tijdstip, gebruiker, actie | tabel `audit` | Bevat geen telefoonnummers of sms-inhoud |
 | Mislukte inlogpogingen en foute sleutels (IP-adres of naam, tijdstip) | tabel `login_poging` | Wordt na 15 minuten opgeruimd |
+| Chauffeur-telefoonnummer (alleen als *Sms versturen* aan staat en je het invult) | tabel `gebruiker` | Alleen voor de sms "nieuwe opdracht"; leeg laten = geen sms |
+| Uitgaande sms (nummer en tekst) | tabel `sms_uit` | Alleen kort, tot de gateway hem heeft verstuurd; daarna gewist (bij een mislukte sms direct gewist, alleen de status blijft kort staan). Het logboek bevat geen nummers of teksten |
 | Instellingen, o.a. de webhook-sleutel, de schermsleutel en eventueel het SMTP-wachtwoord | tabel `instelling` | Staan dus ook in back-ups |
 
 De app gebruikt geen externe diensten, trackers of lettertype-servers. Verkeer naar buiten gaat alleen naar de meldings-URL (bijv. ntfy) en de SMTP-server die de beheerder zelf instelt. De melding bij een storing bevat geen persoonsgegevens.
@@ -49,3 +51,4 @@ Bij de optie *Ontvangstbevestiging mailen* wordt het door de chauffeur ingevulde
 - **Eerste installatie.** Zolang er nog geen account bestaat is `/setup` bereikbaar. Het aanmaken van de eerste beheerder gebeurt atomair (er kan er maar één ontstaan). Wil je dat alleen jij dit kunt doen, zet dan de omgevingsvariabele `SBL_SETUP_SLEUTEL`; het formulier vraagt dan om die sleutel.
 - **Poort en reverse proxy.** Publiceer de poort alleen op de lokale machine (`-p 127.0.0.1:8000:8000`) en zet `SBL_PROXY=1` alleen als de proxy zelf de `X-Forwarded-*`-headers overschrijft in plaats van doorgeeft. Anders kan iemand zijn eigen IP-adres of protocol opgeven.
 - **Meldings-URL.** Het adres voor storingsmeldingen moet een openbaar http(s)-adres zijn: adressen naar het interne netwerk (localhost, privé-ranges, link-local) worden geweigerd en omleidingen worden niet gevolgd. Wil je bewust een intern adres gebruiken, zet dan `SBL_MELDING_INTERN=1`.
+- **Sms versturen is optioneel en staat standaard uit.** Zet je het aan, dan ben jij als organisatie verantwoordelijk voor de grondslag en voor het informeren van betrokkenen (voorzitters, chauffeurs). Kies per soort (voorzitter, chauffeur) of je het wilt. De sms'jes bevatten zo weinig mogelijk (bij de chauffeur geen stembureaugegevens) en gaan via jouw eigen gateway en jouw eigen sim-kaart. De gateway-sleutel is een aparte sleutel, los van die van de leveranciers-API.

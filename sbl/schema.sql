@@ -82,3 +82,9 @@ CREATE TABLE IF NOT EXISTS ontvangst_aantal (
   aantal INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (bericht_id, verkiezing_id, soort_id)
 );
+
+CREATE TABLE IF NOT EXISTS sms_uit (
+  id INTEGER PRIMARY KEY, aan TEXT NOT NULL DEFAULT '', tekst TEXT NOT NULL DEFAULT '',
+  soort TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'wacht',
+  aangemaakt REAL NOT NULL, lease REAL NOT NULL DEFAULT 0
+);

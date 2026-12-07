@@ -81,6 +81,8 @@ def migreer(c):
         c.execute("ALTER TABLE bericht ADD COLUMN geaccepteerd_op TEXT")
     if "volgorde" not in {k[1] for k in c.execute("PRAGMA table_info(bericht)")}:
         c.execute("ALTER TABLE bericht ADD COLUMN volgorde INTEGER")
+    if "telefoon" not in {k[1] for k in c.execute("PRAGMA table_info(gebruiker)")}:
+        c.execute("ALTER TABLE gebruiker ADD COLUMN telefoon TEXT NOT NULL DEFAULT ''")
     if "alle_stembureaus" not in {k[1] for k in c.execute("PRAGMA table_info(bescheiden_verkiezing)")}:
         c.execute("ALTER TABLE bescheiden_verkiezing ADD COLUMN alle_stembureaus INTEGER NOT NULL DEFAULT 1")
     c.commit()
@@ -189,7 +191,8 @@ def create_app(config=None):
 
     @app.before_request
     def csrf_controle():
-        if request.method == "POST" and request.endpoint not in ("api_sms", "api_heartbeat", "api_v1_berichten", "api_v1_berichten_url"):
+        if request.method == "POST" and request.endpoint not in ("api_sms", "api_heartbeat", "api_v1_berichten", "api_v1_berichten_url",
+                                                                  "api_gateway_uitgaand", "api_gateway_status"):
             if not secrets.compare_digest(request.form.get("csrf", ""), session.get("csrf", "x")):
                 abort(400, "Ongeldig formulier (csrf)")
 
@@ -736,6 +739,121 @@ def create_app(config=None):
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
+    # ---------- optionele module: sms versturen (via een eigen gateway die de wachtrij ophaalt) ----------
+    SMS_VOORZITTER = "Stembureau {nummer}: de chauffeur heeft de opdracht geaccepteerd en komt de stembescheiden ophalen."
+    SMS_CHAUFFEUR = "Nieuwe opdracht. Open het portaal."
+
+    def sms_uit_aan(soort=None):
+        if instelling("sms_uit_module", "0") != "1" or not instelling("gateway_sleutel"):
+            return False
+        return soort is None or instelling("sms_" + soort, "0") == "1"
+
+    def sms_nummer(nr):
+        nr = re.sub(r"[\s\-().]", "", nr or "")
+        if nr.startswith("00"):
+            nr = "+" + nr[2:]
+        elif nr.startswith("06") and len(nr) == 10:
+            nr = "+31" + nr[1:]
+        return nr if re.fullmatch(r"\+?\d{6,15}", nr) else ""
+
+    def sms_klaarzetten(nummer, tekst, soort):
+        """Zet een sms in de wachtrij; de gateway haalt hem op. Nummer en tekst worden na verzending gewist."""
+        nummer = sms_nummer(nummer)
+        if not nummer or not tekst.strip():
+            return False
+        db().execute("DELETE FROM sms_uit WHERE aangemaakt<?", (time.time() - 86400,))
+        if db().execute("SELECT COUNT(*) c FROM sms_uit WHERE status IN ('wacht','onderweg')").fetchone()["c"] >= 200:
+            return False  # begrenzing tegen een berichtenstroom
+        db().execute("INSERT INTO sms_uit (aan, tekst, soort, aangemaakt) VALUES (?,?,?,?)", (nummer, tekst[:300], soort, time.time()))
+        return True
+
+    def sms_na_toewijzing(route_id):
+        """Chauffeurs van de route (met opgegeven nummer) krijgen een sms bij een nieuwe opdracht."""
+        if not sms_uit_aan("chauffeur"):
+            return
+        tekst = instelling("sms_tekst_chauffeur", "") or SMS_CHAUFFEUR
+        for u in db().execute("SELECT id, telefoon FROM gebruiker WHERE rol='chauffeur' AND route_id=? AND telefoon!=''", (route_id,)):
+            if db().execute("SELECT 1 FROM sms_uit WHERE soort=? AND aangemaakt>?", (f"chauffeur:{u['id']}", time.time() - 120)).fetchone():
+                continue  # korte tijd na een eerdere sms niet nog eens
+            if sms_klaarzetten(u["telefoon"], tekst, f"chauffeur:{u['id']}"):
+                audit("sms klaargezet voor een chauffeur (nieuwe opdracht)")
+
+    def sms_na_acceptatie(bid):
+        if not sms_uit_aan("voorzitter"):
+            return
+        r = db().execute("SELECT s.nummer, s.naam, s.telefoon FROM bericht b JOIN stembureau s ON s.id=b.stembureau_id WHERE b.id=?", (bid,)).fetchone()
+        if r and r["telefoon"]:
+            tekst = vul_in(instelling("sms_tekst_voorzitter", "") or SMS_VOORZITTER, {"nummer": r["nummer"], "naam": r["naam"]})
+            if sms_klaarzetten(r["telefoon"], tekst, "voorzitter"):
+                audit(f"sms klaargezet voor de voorzitter van stembureau {r['nummer']} (opdracht geaccepteerd)")
+
+    def gateway_sleutel_gegeven():
+        h = request.headers.get("Authorization", "")
+        return h[7:].strip() if h.lower().startswith("bearer ") else (request.headers.get("X-SBL-Sleutel") or "")
+
+    @app.get("/api/v1/gateway/uitgaand")
+    def api_gateway_uitgaand():
+        api_sleutel_controle(instelling("gateway_sleutel"), gateway_sleutel_gegeven())
+        zet_instelling("gateway_laatst", time.time())
+        if not sms_uit_aan():
+            return jsonify({"berichten": []})
+        nu_ts = time.time()
+        rijen = db().execute("SELECT id, aan, tekst FROM sms_uit WHERE status='wacht' OR (status='onderweg' AND lease<?) "
+                             "ORDER BY id LIMIT 10", (nu_ts,)).fetchall()
+        for r in rijen:
+            db().execute("UPDATE sms_uit SET status='onderweg', lease=? WHERE id=?", (nu_ts + 180, r["id"]))
+        return jsonify({"berichten": [dict(r) for r in rijen]})
+
+    @app.post("/api/v1/gateway/uitgaand/<int:sid>")
+    def api_gateway_status(sid):
+        api_sleutel_controle(instelling("gateway_sleutel"), gateway_sleutel_gegeven())
+        st = (request.get_json(silent=True) or {}).get("status")
+        if st not in ("verstuurd", "mislukt"):
+            abort(400)
+        if st == "verstuurd":
+            db().execute("DELETE FROM sms_uit WHERE id=?", (sid,))
+        else:  # nummer en tekst direct wissen; alleen de mislukte status blijft kort staan
+            db().execute("UPDATE sms_uit SET status='mislukt', aan='', tekst='' WHERE id=?", (sid,))
+        return jsonify({"ok": True})
+
+    @app.post("/beheer/sms-uit")
+    @rol_vereist("beheerder")
+    def beheer_sms_uit():
+        f = request.form
+        actie = f.get("actie", "opslaan")
+        if actie == "sleutel":
+            zet_instelling("gateway_sleutel", secrets.token_urlsafe(24))
+            audit("sleutel voor sms-gateway vernieuwd")
+        elif actie == "opslaan":
+            zet_instelling("sms_uit_module", "1" if f.get("module") else "0")
+            zet_instelling("sms_voorzitter", "1" if f.get("voorzitter") else "0")
+            zet_instelling("sms_chauffeur", "1" if f.get("chauffeur") else "0")
+            zet_instelling("sms_tekst_voorzitter", f.get("tekst_voorzitter", "").strip()[:300])
+            zet_instelling("sms_tekst_chauffeur", f.get("tekst_chauffeur", "").strip()[:300])
+            if f.get("module") and not instelling("gateway_sleutel"):
+                zet_instelling("gateway_sleutel", secrets.token_urlsafe(24))
+            if not f.get("module"):
+                db().execute("DELETE FROM sms_uit")
+            audit(f"sms versturen: module {'aan' if f.get('module') else 'uit'}, voorzitter {'ja' if f.get('voorzitter') else 'nee'}, "
+                  f"chauffeur {'ja' if f.get('chauffeur') else 'nee'}")
+            flash("Instellingen voor sms versturen opgeslagen.")
+        return redirect(url_for("beheer_koppelingen"))
+
+    @app.post("/beheer/chauffeurs/telefoon")
+    @rol_vereist("beheerder")
+    def beheer_chauffeur_telefoon():
+        for u in db().execute("SELECT id FROM gebruiker WHERE rol='chauffeur'").fetchall():
+            if f"tel_{u['id']}" in request.form:
+                ruw = request.form.get(f"tel_{u['id']}", "").strip()
+                nr = sms_nummer(ruw) if ruw else ""
+                if ruw and not nr:
+                    flash(f"'{ruw[:30]}' is geen geldig telefoonnummer en is niet opgeslagen.")
+                    continue
+                db().execute("UPDATE gebruiker SET telefoon=? WHERE id=?", (nr, u["id"]))
+        audit("telefoonnummers voor sms bij chauffeurs bijgewerkt")
+        flash("Telefoonnummers opgeslagen.")
+        return redirect(url_for("beheer_chauffeurs"))
+
     @app.post("/bericht/<int:bid>/route")
     @rol_vereist("beheerder", "coordinator")
     def bericht_route(bid):
@@ -755,6 +873,9 @@ def create_app(config=None):
             flash("Dit bericht kan niet (meer) verplaatst worden: de chauffeur heeft het al geaccepteerd of het is klaar.")
         else:
             audit(f"bericht {bid} naar route-id {route_id}")
+            sms_na_toewijzing(route_id)
+            if instelling("accepteren_verplicht", "0") != "1":
+                sms_na_acceptatie(bid)  # geen acceptatie nodig: de opdracht is direct onderweg
             if oud and oud["status"] == "toegewezen" and oud["route_id"] and oud["route_id"] != route_id:
                 nieuw_nr = db().execute("SELECT nummer FROM route WHERE id=?", (route_id,)).fetchone()["nummer"]
                 db().execute("DELETE FROM route_melding WHERE tijd<?", (time.time() - 86400,))
@@ -775,6 +896,7 @@ def create_app(config=None):
                          (nu(app), bid)).rowcount
         if n:
             audit(f"bericht {bid} geaccepteerd")
+            sms_na_acceptatie(bid)
         else:
             flash("Deze opdracht is niet meer beschikbaar om te accepteren (verplaatst of al geaccepteerd).")
         terug = request.form.get("terug", "")
@@ -1350,7 +1472,19 @@ def create_app(config=None):
         return render_template("beheer_chauffeurs.html", actief="chauffeurs",
                                n_routes=db().execute("SELECT COUNT(*) c FROM route").fetchone()["c"],
                                rijvolgorde=rijvolgorde_aan(), accepteren=instelling("accepteren_verplicht", "0") == "1", geluid=instelling("geluid_nieuw", "1") == "1",
-                               melding_chauffeur=instelling("melding_chauffeur", "1") == "1", accepteer_drempel=instelling("accepteer_drempel", "5"))
+                               melding_chauffeur=instelling("melding_chauffeur", "1") == "1", accepteer_drempel=instelling("accepteer_drempel", "5"),
+                               sms_chauffeur=sms_uit_aan("chauffeur"),
+                               chauffeurs=db().execute("""SELECT u.id, u.naam, u.telefoon, r.nummer AS route FROM gebruiker u
+                                                          LEFT JOIN route r ON r.id=u.route_id WHERE u.rol='chauffeur' ORDER BY r.nummer, u.naam""").fetchall())
+
+    def gateway_laatst_tekst():
+        try:
+            sec = int(time.time() - float(instelling("gateway_laatst", "0")))
+        except ValueError:
+            return ""
+        if sec > 10**8:
+            return "nog niet verbonden"
+        return f"{sec} seconden geleden" if sec < 120 else f"{sec // 60} minuten geleden"
 
     @app.get("/beheer/koppelingen")
     @rol_vereist("beheerder")
@@ -1360,7 +1494,12 @@ def create_app(config=None):
                                sleutel=instelling("sms_sleutel"), storing_s=instelling("storing_seconden", "600"),
                                notificatie_url=instelling("notificatie_url"),
                                mail=mail_config(), mail_via_env=bool(os.environ.get("SBL_SMTP_HOST")),
-                               scherm_sleutel=instelling("scherm_sleutel"), scherm_drempel=instelling("scherm_drempel", "15"))
+                               scherm_sleutel=instelling("scherm_sleutel"), scherm_drempel=instelling("scherm_drempel", "15"),
+                               sms_uit=instelling("sms_uit_module", "0") == "1", sms_voorzitter=instelling("sms_voorzitter", "0") == "1",
+                               sms_chauffeur=instelling("sms_chauffeur", "0") == "1", gateway_sleutel=instelling("gateway_sleutel"),
+                               sms_tekst_voorzitter=instelling("sms_tekst_voorzitter", "") or SMS_VOORZITTER,
+                               sms_tekst_chauffeur=instelling("sms_tekst_chauffeur", "") or SMS_CHAUFFEUR,
+                               gateway_laatst=gateway_laatst_tekst())
 
     @app.post("/beheer/routes")
     @rol_vereist("beheerder")

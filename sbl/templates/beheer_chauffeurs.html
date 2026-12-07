@@ -7,6 +7,11 @@
 <label><input type="checkbox" name="accepteren_verplicht" value="1" {% if accepteren %}checked{% endif %}> Chauffeur moet een toegewezen stembureau eerst accepteren</label><br><label><input type="checkbox" name="rijvolgorde" value="1" {% if rijvolgorde %}checked{% endif %}> Rijvolgorde: opdrachten onderweg kunnen door de chauffeur en de coördinator omhoog of omlaag worden gezet</label>
 <label>Waarschuwen als niet geaccepteerd na <input type="number" name="accepteer_drempel" min="1" max="120" value="{{ accepteer_drempel }}" style="width:5rem"> minuten (rood na het dubbele)</label><button>Opslaan</button></form>
 <p class="klein">Aan: een toegewezen opdracht staat eerst als "wacht op acceptatie". Zolang de chauffeur niet heeft geaccepteerd, kan de coördinator de opdracht naar een andere route verplaatsen. Uit: opdrachten gaan direct naar "onderweg" (zoals nu). Zet je dit uit, dan gaan opdrachten die nog op acceptatie wachten direct naar "onderweg". Het geluidssignaal speelt alleen op een geopende portaalpagina nadat de gebruiker daar op <em>Geluid aan</em> heeft geklikt (een browser staat geluid anders niet toe); elke gebruiker kan het op zijn eigen apparaat aan- of uitzetten.</p></div>
+{% if sms_chauffeur %}<div class="kaart"><h2>Telefoonnummers voor sms</h2>
+<p class="klein">Alleen invullen met toestemming van de chauffeur. De chauffeur krijgt een sms ("nieuwe opdracht, open het portaal") zonder stembureaugegevens. Leeg laten betekent: geen sms.</p>
+<form method="post" action="{{ url_for('beheer_chauffeur_telefoon') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<table><tr><th>Chauffeur</th><th>Route</th><th>Mobiel nummer</th></tr>{% for u in chauffeurs %}<tr><td>{{ u.naam }}</td><td>{{ u.route or '–' }}</td><td><input name="tel_{{ u.id }}" value="{{ u.telefoon }}" inputmode="tel" maxlength="20"></td></tr>{% else %}<tr><td colspan="3">Er zijn nog geen chauffeursaccounts.</td></tr>{% endfor %}</table>
+<button>Opslaan</button></form></div>{% endif %}
 <div class="kaart"><h2>Aantal routes</h2>
 <form method="post" action="{{ url_for('beheer_routes') }}" class="rij"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
 <input type="number" name="aantal" min="1" max="200" value="{{ n_routes or 1 }}"><button>Opslaan</button></form></div>

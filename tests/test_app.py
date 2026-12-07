@@ -1510,3 +1510,50 @@ def test_import_verkiezingen_kolom(client):
     assert v["Raad"][1] == 0 and v["Referendum"][1] == 0 and v["Provincie"][1] == 1  # niet genoemd: ongewijzigd
     leden = lambda n: {r[0] for r in d.execute("SELECT s.nummer FROM bescheiden_verkiezing_stembureau k JOIN stembureau s ON s.id=k.stembureau_id WHERE k.verkiezing_id=?", (v[n][0],))}
     assert leden("Raad") == {5, 6} and leden("Referendum") == {5}
+
+
+def test_sms_versturen_optioneel(client):
+    import sqlite3
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
+    post(c, "/beheer/stembureaus/opslaan", {"nummer": "5", "naam": "School 5", "adres": "x", "telefoon": "06 12345678", "route_id": "1"}, "/beheer/stembureaus")
+    post(c, "/beheer/gebruikers/nieuw", {"naam": "rijder", "wachtwoord": "chauffeur-ww-123", "rol": "chauffeur", "route_id": "1"}, "/beheer/gebruikers")
+    db = c.application.config["DATABASE"]
+    k = sleutel(c)
+    n_sms = lambda: sqlite3.connect(db).execute("SELECT COUNT(*) FROM sms_uit").fetchone()[0]
+    # standaard uit: er wordt niets klaargezet en de gateway-API geeft niets
+    c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
+    post(c, "/bericht/1/route", {"route_id": "1"}, "/portaal")
+    assert n_sms() == 0
+    assert c.get("/api/v1/gateway/uitgaand").status_code == 403
+    # aanzetten: module + beide soorten
+    post(c, "/beheer/sms-uit", {"actie": "opslaan", "module": "1", "voorzitter": "1", "chauffeur": "1",
+                                "tekst_voorzitter": "", "tekst_chauffeur": ""}, "/beheer/koppelingen")
+    gk = sqlite3.connect(db).execute("SELECT value FROM instelling WHERE key='gateway_sleutel'").fetchone()[0]
+    h = {"Authorization": f"Bearer {gk}"}
+    assert c.get("/api/v1/gateway/uitgaand", headers={"Authorization": "Bearer fout"}).status_code == 403
+    assert c.get("/api/v1/gateway/uitgaand", headers=h).get_json() == {"berichten": []}
+    # chauffeurnummer invullen
+    uid = sqlite3.connect(db).execute("SELECT id FROM gebruiker WHERE naam='rijder'").fetchone()[0]
+    post(c, "/beheer/chauffeurs/telefoon", {f"tel_{uid}": "06-98765432"}, "/beheer/chauffeurs")
+    assert sqlite3.connect(db).execute("SELECT telefoon FROM gebruiker WHERE id=?", (uid,)).fetchone()[0] == "+31698765432"
+    # nieuwe opdracht (geen acceptatie nodig): chauffeur-sms + voorzitter-sms
+    c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
+    post(c, "/bericht/2/route", {"route_id": "1"}, "/portaal")
+    uit = c.get("/api/v1/gateway/uitgaand", headers=h).get_json()["berichten"]
+    assert {b["aan"] for b in uit} == {"+31698765432", "+31612345678"}
+    assert any("Stembureau 5" in b["tekst"] for b in uit) and any("Open het portaal" in b["tekst"] for b in uit)
+    assert "School 5" not in "".join(b["tekst"] for b in uit if "portaal" in b["tekst"])  # chauffeur-sms bevat geen stembureaugegevens
+    # al opgehaald en nog niet bevestigd: niet nogmaals uitgeleverd
+    assert c.get("/api/v1/gateway/uitgaand", headers=h).get_json()["berichten"] == []
+    # terugmelden: verstuurd wist de rij, mislukt wist nummer en tekst
+    post_json = lambda sid, st: c.post(f"/api/v1/gateway/uitgaand/{sid}", json={"status": st}, headers=h)
+    assert post_json(uit[0]["id"], "verstuurd").status_code == 200
+    assert post_json(uit[1]["id"], "mislukt").status_code == 200
+    assert post_json(uit[1]["id"], "onzin").status_code == 400
+    rest = sqlite3.connect(db).execute("SELECT aan, tekst, status FROM sms_uit").fetchall()
+    assert rest == [("", "", "mislukt")]
+    # uitzetten leegt de wachtrij en stopt de uitlevering
+    post(c, "/beheer/sms-uit", {"actie": "opslaan"}, "/beheer/koppelingen")
+    assert n_sms() == 0 and c.get("/api/v1/gateway/uitgaand", headers=h).get_json() == {"berichten": []}
