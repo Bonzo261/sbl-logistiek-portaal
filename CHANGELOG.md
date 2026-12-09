@@ -3,6 +3,9 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Toegevoegd
+- Sms versturen: de wachtrij is te zien onder *Beheer → Koppelingen*, met per sms de ontvanger, de tekst en de status (wacht, onderweg of mislukt). Nummers zijn half afgeschermd. Je kunt een sms of de hele wachtrij verwijderen; dat komt in het auditlog.
+- Mislukte sms'jes tonen de reden die de gateway terugmeldt (veld `fout` bij `POST /api/v1/gateway/uitgaand/<id>`).
 
 ## [1.6.0] – 2026-12-07
 ### Toegevoegd
