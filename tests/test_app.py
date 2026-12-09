@@ -1636,3 +1636,34 @@ def test_sms_id_wordt_niet_hergebruikt(client):
         ids.append(b[0]["id"])
         c.post(f"/api/v1/gateway/uitgaand/{b[0]['id']}", json={"status": "verstuurd"}, headers=h)
     assert len(set(ids)) == 3
+
+
+def test_sms_wachtrij_in_beheer(client):
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/sms-uit", {"actie": "opslaan", "module": "1"}, "/beheer/koppelingen")
+    import sqlite3
+    db = c.application.config["DATABASE"]
+    gk = sqlite3.connect(db).execute("SELECT value FROM instelling WHERE key='gateway_sleutel'").fetchone()[0]
+    h = {"Authorization": f"Bearer {gk}"}
+    assert "De wachtrij is leeg" in c.get("/beheer/koppelingen").get_data(as_text=True)
+    post(c, "/beheer/sms-uit", {"actie": "test", "nummer": "06 12345678"}, "/beheer/koppelingen")
+    html = c.get("/beheer/koppelingen").get_data(as_text=True)
+    assert "Wachtrij (1)" in html and "Testsms" in html and "● wacht" in html
+    assert "+316 •••• 5678" in html and "+31612345678" not in html  # nummer half afgeschermd
+    # opgehaald: onderweg; mislukt met reden: nummer en tekst gewist, reden zichtbaar
+    sid = c.get("/api/v1/gateway/uitgaand", headers=h).get_json()["berichten"][0]["id"]
+    assert "● onderweg" in c.get("/beheer/koppelingen").get_data(as_text=True)
+    c.post(f"/api/v1/gateway/uitgaand/{sid}", json={"status": "mislukt", "fout": "geen netwerk"}, headers=h)
+    html = c.get("/beheer/koppelingen").get_data(as_text=True)
+    assert "● mislukt" in html and "geen netwerk" in html and "Testbericht" not in html
+    # één verwijderen en de wachtrij legen
+    post(c, "/beheer/sms-uit", {"actie": "verwijder", "id": str(sid)}, "/beheer/koppelingen")
+    assert "De wachtrij is leeg" in c.get("/beheer/koppelingen").get_data(as_text=True)
+    for nr in ("0611111111", "0622222222"):
+        sqlite3.connect(db).execute("INSERT INTO sms_uit (aan,tekst,soort,aangemaakt) VALUES (?, 'x', 'voorzitter', ?)", (nr, __import__("time").time())).connection.commit()
+    assert "Wachtrij (2)" in c.get("/beheer/koppelingen").get_data(as_text=True)
+    post(c, "/beheer/sms-uit", {"actie": "legen"}, "/beheer/koppelingen")
+    assert sqlite3.connect(db).execute("SELECT COUNT(*) FROM sms_uit").fetchone()[0] == 0
+    assert c.get("/api/v1/gateway/uitgaand", headers=h).get_json() == {"berichten": []}
+    assert "sms-wachtrij geleegd (2 berichten)" in c.get("/beheer/audit").get_data(as_text=True)

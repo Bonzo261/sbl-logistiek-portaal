@@ -35,7 +35,7 @@ def nu(app=None):
 
 AUDIT_TYPES = ["Gateway", "Berichten", "Inloggen en account", "Gebruikers", "Stembureaus en routes", "Instellingen", "Back-up", "Stembescheiden", "Rapportage", "Opruimen", "Overig"]
 _AUDIT_REGELS = [
-    ("Gateway", ("gateway",)),
+    ("Gateway", ("gateway", "wachtrij")),
     ("Berichten", ("bericht ",)),
     ("Back-up", ("back-up",)),
     ("Stembescheiden", ("stembescheiden", "ontvangst")),
@@ -88,8 +88,10 @@ def migreer(c):
         c.execute("""CREATE TABLE IF NOT EXISTS sms_uit (
   id INTEGER PRIMARY KEY AUTOINCREMENT, aan TEXT NOT NULL DEFAULT '', tekst TEXT NOT NULL DEFAULT '',
   soort TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'wacht',
-  aangemaakt REAL NOT NULL, lease REAL NOT NULL DEFAULT 0
+  aangemaakt REAL NOT NULL, lease REAL NOT NULL DEFAULT 0, fout TEXT NOT NULL DEFAULT ''
 )""")
+    if "fout" not in {k[1] for k in c.execute("PRAGMA table_info(sms_uit)")}:
+        c.execute("ALTER TABLE sms_uit ADD COLUMN fout TEXT NOT NULL DEFAULT ''")
     if "telefoon" not in {k[1] for k in c.execute("PRAGMA table_info(gebruiker)")}:
         c.execute("ALTER TABLE gebruiker ADD COLUMN telefoon TEXT NOT NULL DEFAULT ''")
     if "alle_stembureaus" not in {k[1] for k in c.execute("PRAGMA table_info(bescheiden_verkiezing)")}:
@@ -825,9 +827,34 @@ def create_app(config=None):
             zet_instelling("sms_test_resultaat", f"{'verstuurd' if st == 'verstuurd' else 'mislukt'} om {nu(app)[11:16]}")
         if st == "verstuurd":
             db().execute("DELETE FROM sms_uit WHERE id=?", (sid,))
-        else:  # nummer en tekst direct wissen; alleen de mislukte status blijft kort staan
-            db().execute("UPDATE sms_uit SET status='mislukt', aan='', tekst='' WHERE id=?", (sid,))
+        else:  # nummer en tekst direct wissen; alleen de mislukte status (en de reden) blijft kort staan
+            fout = re.sub(r"\s+", " ", str((request.get_json(silent=True) or {}).get("fout") or ""))[:200]
+            db().execute("UPDATE sms_uit SET status='mislukt', aan='', tekst='', fout=? WHERE id=?", (fout, sid))
         return jsonify({"ok": True})
+
+    def sms_wachtrij():
+        """De sms-wachtrij voor het beheerscherm, nieuwste eerst. Nummers half afgeschermd."""
+        tz = ZoneInfo(app.config["TIJDZONE"])
+        namen = {f"chauffeur:{u['id']}": u["naam"] for u in db().execute("SELECT id, naam FROM gebruiker WHERE rol='chauffeur'")}
+        nu_ts = time.time()
+        rijen = []
+        for r in db().execute("SELECT * FROM sms_uit ORDER BY id DESC LIMIT 200").fetchall():
+            soort = r["soort"] or ""
+            ontvanger = ("Chauffeur " + namen[soort]) if soort in namen else (
+                "Chauffeur (verwijderd)" if soort.startswith("chauffeur:") else
+                {"voorzitter": "Voorzitter", "test": "Testsms"}.get(soort, soort or "–"))
+            aan = r["aan"] or ""
+            status = r["status"]
+            if status == "onderweg" and r["lease"] < nu_ts:
+                status = "wacht"  # lease verlopen: wordt opnieuw uitgegeven
+            try:
+                tijd = datetime.fromtimestamp(r["aangemaakt"], tz).strftime("%Y-%m-%d %H:%M:%S")
+            except (ValueError, OverflowError, OSError):
+                tijd = ""
+            rijen.append({"id": r["id"], "ontvanger": ontvanger, "tekst": r["tekst"], "status": status, "fout": r["fout"],
+                          "nummer": (aan[:4] + " •••• " + aan[-4:]) if len(aan) > 8 else aan,
+                          "tijd": tijd})
+        return rijen
 
     @app.post("/beheer/sms-uit")
     @rol_vereist("beheerder")
@@ -837,6 +864,15 @@ def create_app(config=None):
         if actie == "sleutel":
             zet_instelling("gateway_sleutel", secrets.token_urlsafe(24))
             audit("sleutel voor sms-gateway vernieuwd")
+        elif actie == "verwijder":
+            sid = f.get("id", type=int)
+            if sid and db().execute("DELETE FROM sms_uit WHERE id=?", (sid,)).rowcount:
+                audit(f"sms #{sid} uit de wachtrij verwijderd")
+                flash(f"Sms #{sid} is uit de wachtrij verwijderd.")
+        elif actie == "legen":
+            n = db().execute("DELETE FROM sms_uit").rowcount
+            audit(f"sms-wachtrij geleegd ({n} berichten)")
+            flash(f"Wachtrij geleegd ({n} berichten).")
         elif actie == "test":
             nr = sms_nummer(f.get("nummer", "").strip())
             if not sms_uit_aan():
@@ -1525,7 +1561,8 @@ def create_app(config=None):
                                sms_chauffeur=instelling("sms_chauffeur", "0") == "1", gateway_sleutel=instelling("gateway_sleutel"),
                                sms_tekst_voorzitter=instelling("sms_tekst_voorzitter", "") or SMS_VOORZITTER,
                                sms_tekst_chauffeur=instelling("sms_tekst_chauffeur", "") or SMS_CHAUFFEUR,
-                               gateway_laatst=gateway_laatst_tekst(), sms_test_resultaat=instelling("sms_test_resultaat", ""))
+                               gateway_laatst=gateway_laatst_tekst(), sms_test_resultaat=instelling("sms_test_resultaat", ""),
+                               sms_wachtrij=sms_wachtrij() if instelling("sms_uit_module", "0") == "1" else [])
 
     @app.post("/beheer/routes")
     @rol_vereist("beheerder")

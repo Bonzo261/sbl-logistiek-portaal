@@ -17,7 +17,18 @@
 <form method="post" action="{{ url_for('beheer_sms_uit') }}" class="rij"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="test">
 <input type="tel" name="nummer" placeholder="06 12345678" maxlength="20" inputmode="tel" required><button class="grijs">Testsms versturen</button></form>
 {% if sms_test_resultaat %}<p class="klein">Laatste test: <b>{{ sms_test_resultaat }}</b></p>{% endif %}
-<form method="post" action="{{ url_for('beheer_sms_uit') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="sleutel"><button class="grijs" onclick="return confirm('De gateway moet daarna de nieuwe sleutel krijgen. Doorgaan?')">Nieuwe sleutel</button></form>{% endif %}</div>
+<form method="post" action="{{ url_for('beheer_sms_uit') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="sleutel"><button class="grijs" onclick="return confirm('De gateway moet daarna de nieuwe sleutel krijgen. Doorgaan?')">Nieuwe sleutel</button></form>
+<h3 id="wachtrij">Wachtrij{% if sms_wachtrij %} ({{ sms_wachtrij|length }}){% endif %}</h3>
+{% if sms_wachtrij %}<p class="klein"><b>wacht</b>: nog niet opgehaald · <b>onderweg</b>: de gateway verstuurt hem nu · <b>mislukt</b>: de gateway kon hem niet versturen (nummer en tekst zijn al gewist). Verstuurde sms'jes verdwijnen direct uit de lijst; berichten ouder dan 24 uur worden opgeruimd.
+<a href="{{ url_for('beheer_koppelingen') }}#wachtrij">Vernieuwen</a></p>
+<div style="overflow-x:auto"><table class="gegevens"><tr><th>#</th><th>Klaargezet</th><th>Aan</th><th>Tekst</th><th>Status</th><th></th></tr>
+{% for r in sms_wachtrij %}<tr><td>{{ r.id }}</td><td style="white-space:nowrap">{{ r.tijd|tijdstip }}</td>
+<td>{{ r.ontvanger }}{% if r.nummer %}<br><span class="klein">{{ r.nummer }}</span>{% endif %}</td>
+<td class="klein">{{ r.tekst or '–' }}</td>
+<td style="white-space:nowrap">{% if r.status == 'wacht' %}<span style="color:var(--neutraal)">● wacht</span>{% elif r.status == 'onderweg' %}<span style="color:var(--oranje-tekst)">● onderweg</span>{% else %}<span style="color:var(--gevaar)">● mislukt</span>{% if r.fout %}<br><span class="klein">{{ r.fout }}</span>{% endif %}{% endif %}</td>
+<td><form method="post" action="{{ url_for('beheer_sms_uit') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="verwijder"><input type="hidden" name="id" value="{{ r.id }}"><button class="grijs" onclick="return confirm('Sms #{{ r.id }} uit de wachtrij verwijderen? Hij wordt dan niet verstuurd.')">Verwijderen</button></form></td></tr>{% endfor %}</table></div>
+<form method="post" action="{{ url_for('beheer_sms_uit') }}" style="margin-top:.5rem"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="actie" value="legen"><button class="rood" onclick="return confirm('Alle sms\'jes uit de wachtrij verwijderen? Ze worden dan niet verstuurd.')">Wachtrij legen</button></form>
+{% else %}<p class="klein">De wachtrij is leeg: alle sms'jes zijn verstuurd.</p>{% endif %}{% endif %}</div>
 <div class="kaart"><h2>Sms-ontvangst en bewaking</h2>
 {% set g = gateway %}{% macro leeftijd(s) %}{% if s < 90 %}{{ s }} seconden{% elif s < 5400 %}{{ (s/60)|round|int }} minuten{% else %}{{ (s/3600)|round(1) }} uur{% endif %}{% endmacro %}
 <p><b>Gateway:</b> {% if g.toestand == 'ok' %}<span style="color:var(--succes)">● verbonden</span>{% elif g.toestand == 'storing' %}<span style="color:var(--gevaar)">● storing</span>{% else %}<span style="color:#475569">● nog geen heartbeat ontvangen</span>{% endif %}<br>
