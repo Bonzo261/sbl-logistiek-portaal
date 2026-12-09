@@ -1651,6 +1651,30 @@ def create_app(config=None):
         audit(f"stembureau {nr} opgeslagen")
         return redirect(url_for("beheer_stembureaus"))
 
+    @app.route("/beheer/stembureaus/<int:sid>/wijzig", methods=["GET", "POST"])
+    @rol_vereist("beheerder")
+    def stembureau_wijzig(sid):
+        s = db().execute("SELECT * FROM stembureau WHERE id=?", (sid,)).fetchone()
+        if not s:
+            abort(404)
+        if request.method == "POST":
+            f = request.form
+            nr = f.get("nummer", type=int)
+            if not nr or nr < 1:
+                flash("Vul een geldig stembureaunummer in.")
+            elif db().execute("SELECT 1 FROM stembureau WHERE nummer=? AND id!=?", (nr, sid)).fetchone():
+                flash(f"Stembureau {nr} bestaat al.")
+            else:
+                route_id = f.get("route_id", type=int) or None
+                db().execute("UPDATE stembureau SET nummer=?, naam=?, adres=?, telefoon=?, route_id=? WHERE id=?",
+                             (nr, f.get("naam", "").strip(), f.get("adres", "").strip(), f.get("telefoon", "").strip(), route_id, sid))
+                audit(f"stembureau {s['nummer']} gewijzigd" + (f" (nieuw nummer {nr})" if nr != s["nummer"] else ""))
+                flash("Stembureau opgeslagen.")
+                return redirect(url_for("beheer_stembureaus"))
+            s = {**dict(s), "nummer": f.get("nummer", ""), "naam": f.get("naam", ""), "adres": f.get("adres", ""),
+                 "telefoon": f.get("telefoon", ""), "route_id": f.get("route_id", type=int)}
+        return render_template("stembureau_wijzig.html", s=s, routes=routes())
+
     @app.post("/beheer/stembureaus/<int:sid>/verwijder")
     @rol_vereist("beheerder")
     def stembureau_verwijder(sid):

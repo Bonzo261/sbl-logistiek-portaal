@@ -11,7 +11,7 @@ De beheerder richt het portaal in en houdt het gezond. Alles staat onder **Behee
 Stel het aantal routes in. Een route die nog stembureaus of openstaande berichten heeft, kun je niet weghalen.
 
 ## Stembureaus
-- *Beheer → Stembureaus*: handmatig toevoegen, wijzigen of verwijderen.
+- *Beheer → Stembureaus*: handmatig toevoegen, verwijderen of wijzigen. Met het potloodje (✎) achter een stembureau pas je nummer, naam, adres, telefoon en route aan, ook na importeren; bestaande berichten en aantallen blijven bij het stembureau horen.
 - **Importeren**: sleep een `.csv`, `.xlsx` of `.ods` in het scherm. Een kopregel is verplicht. Herkende kolommen: `nummer` (of `sbNummers`), `naam` (of `locatie`), `adres` (of straat/huisnummer/toevoeging/postcode/plaats), `telefoon`, `route`. Je ziet eerst een voorbeeld. Bestaande stembureaus worden bijgewerkt; je kunt eerst alles wissen. Op de importpagina kun je een **leeg sjabloon** of een **voorbeeld met verzonnen gegevens** downloaden (Excel, met een tabblad Uitleg).
 - Controleer na de import adressen en telefoonnummers steekproefsgewijs.
 

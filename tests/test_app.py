@@ -1667,3 +1667,24 @@ def test_sms_wachtrij_in_beheer(client):
     assert sqlite3.connect(db).execute("SELECT COUNT(*) FROM sms_uit").fetchone()[0] == 0
     assert c.get("/api/v1/gateway/uitgaand", headers=h).get_json() == {"berichten": []}
     assert "sms-wachtrij geleegd (2 berichten)" in c.get("/beheer/audit").get_data(as_text=True)
+
+
+def test_stembureau_wijzigen(client):
+    import sqlite3
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "2"}, "/beheer/koppelingen")
+    for n in ("5", "6"):
+        post(c, "/beheer/stembureaus/opslaan", {"nummer": n, "naam": f"School {n}", "adres": "x", "telefoon": "0611111111", "route_id": "1"}, "/beheer/stembureaus")
+    db = c.application.config["DATABASE"]
+    sid = sqlite3.connect(db).execute("SELECT id FROM stembureau WHERE nummer=5").fetchone()[0]
+    assert "School 5" in c.get(f"/beheer/stembureaus/{sid}/wijzig").get_data(as_text=True)
+    assert "bestaat al" in post(c, f"/beheer/stembureaus/{sid}/wijzig", {"nummer": "6", "naam": "X"}, f"/beheer/stembureaus/{sid}/wijzig", follow_redirects=True).get_data(as_text=True)
+    k = sleutel(c)
+    c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
+    post(c, f"/beheer/stembureaus/{sid}/wijzig", {"nummer": "15", "naam": "Nieuwe naam", "adres": "Nieuwstraat 1", "telefoon": "0622222222", "route_id": "2"}, f"/beheer/stembureaus/{sid}/wijzig")
+    r = sqlite3.connect(db).execute("SELECT nummer, naam, adres, telefoon, route_id FROM stembureau WHERE id=?", (sid,)).fetchone()
+    assert r == (15, "Nieuwe naam", "Nieuwstraat 1", "0622222222", 2)
+    # bestaand bericht blijft aan dit stembureau gekoppeld
+    assert "Nieuwe naam" in c.get("/portaal").get_data(as_text=True)
+    assert c.get("/beheer/stembureaus/9999/wijzig").status_code == 404

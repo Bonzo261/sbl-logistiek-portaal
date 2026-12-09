@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Toegevoegd
+- Stembureaus kunnen na het invoeren of importeren worden gewijzigd (nummer, naam, adres, telefoon, route) via het potloodje bij Beheer → Stembureaus. Bestaande berichten en aantallen blijven bij het stembureau horen.
 
 ## [1.6.1] – 2026-12-09
 ### Toegevoegd

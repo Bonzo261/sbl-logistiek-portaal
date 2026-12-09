@@ -1,0 +1,11 @@
+{% extends "basis.html" %}{% block inhoud %}{% include "_beheer_tabs.html" %}
+<h1>Stembureau wijzigen</h1>
+<form method="post" class="kaart"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<p><label>Nummer<br><input name="nummer" type="number" min="1" value="{{ s.nummer }}" required style="width:6rem"></label></p>
+<p><label>Naam<br><input name="naam" value="{{ s.naam }}" style="width:100%"></label></p>
+<p><label>Adres<br><input name="adres" value="{{ s.adres }}" style="width:100%"></label></p>
+<p><label>Telefoon voorzitter<br><input name="telefoon" type="tel" value="{{ s.telefoon }}"></label></p>
+<p><label>Route<br><select name="route_id"><option value="">Geen route</option>{% for r in routes %}<option value="{{ r.id }}" {{ 'selected' if r.id == s.route_id }}>Route {{ r.nummer }}</option>{% endfor %}</select></label></p>
+<p class="klein">Bestaande berichten, aantallen en ontvangsten blijven bij dit stembureau horen, ook als je het nummer wijzigt.</p>
+<button>Opslaan</button> <a class="knop grijs" href="{{ url_for('beheer_stembureaus') }}">Annuleren</a>
+</form>{% endblock %}
