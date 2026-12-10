@@ -61,7 +61,7 @@ Staat de controle op de centrale locatie aan, dan heb je in het menu ook **Ontva
 Boven de lijst op het portaal staat een kleine **+**. Tik erop, vul het stembureaunummer in en kies *Toevoegen*: er komt een nieuwe opdracht, alsof het bericht per sms binnenkwam. Staat het nummer niet in de stembureaus, dan verschijnt het als onbekend bericht.
 
 ## Tijden en dagen
-Bij tijden staat de datum erbij (bijvoorbeeld "10-12 13:15"). Er is geen dag-grens: alles geldt voor de lopende verkiezing tot je opruimt (*Beheer → Opruimen*).
+Tijden van vandaag tonen alleen de tijd, eerdere dagen "gisteren 21:14" of "05-03 08:01". Er is geen dag-grens voor tellers: alles geldt voor de lopende verkiezing tot je opruimt (*Beheer → Opruimen*).
 
 ## Voortgangstellers
 Onderaan het portaal en het grote scherm staan drie kleine tellers: **Gemeld** (stembureaus die een bericht hebben gestuurd), **Opgehaald** (stembureaus waarvan de chauffeur klaar heeft gemeld) en **Aangekomen op centrale locatie** (stembureaus waarvan de ontvangst is gecontroleerd; alleen zichtbaar als die controle is aangezet). Een stembureau telt per teller één keer, ook als het meerdere berichten stuurt. De tellers gelden voor alle gegevens sinds de laatste opruiming (*Beheer → Opruimen*), niet per dag. Klik op een teller om te zien welke stembureaus al geteld zijn en welke nog niet.

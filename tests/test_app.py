@@ -1367,11 +1367,16 @@ def test_api_afzenderfilter(client):
 
 
 def test_tijdstip_filter_met_datum(client):
+    from datetime import datetime, timedelta
+    from sbl.app import nu
     from sbl import rapport
     with client.application.app_context(), client.application.test_request_context():
         f = client.application.jinja_env.filters["tijdstip"]
-        assert f("2026-03-05 08:01:00") == "05-03 08:01"       # altijd datum en tijd, geen dag-grens
-        assert f("2026-03-06 00:30:00") == "06-03 00:30"
+        vandaag = nu(client.application)[:10]
+        gisteren = (datetime.strptime(vandaag, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+        assert f(f"{vandaag} 12:00:00") == "12:00"
+        assert f(f"{gisteren} 21:14:00") == "gisteren 21:14"
+        assert f("2020-03-05 08:01:00") == "05-03 08:01"
         assert f("") == "" and f(None) == ""
     # in het rapport staan de uren chronologisch vanaf 4 uur, zodat de uren na middernacht achteraan staan
     regels = [{"nummer": 1, "naam": "a", "route_nummer": 1, "ontvangen": "2026-03-18 22:10:00", "toegewezen": "2026-03-18 22:12:00",

@@ -168,11 +168,19 @@ def create_app(config=None):
 
     @app.template_filter("tijdstip")
     def tijdstip(waarde):
-        """Datum en tijd, bijvoorbeeld '10-12 13:15'. Geen dag-grens: een verkiezing loopt door tot je opruimt."""
+        """Vandaag: alleen de tijd; gisteren: 'gisteren 21:14'; eerder: '05-03 08:01'. Puur een label op de kalenderdag;
+        er wordt niets op geteld of ververst."""
         w = waarde or ""
         if len(w) < 16:
             return w
-        return f"{w[8:10]}-{w[5:7]} {w[11:16]}"
+        vandaag = nu(app)[:10]
+        if w[:10] == vandaag:
+            return w[11:16]
+        try:
+            gisteren = (datetime.strptime(vandaag, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+        except ValueError:
+            gisteren = ""
+        return f"gisteren {w[11:16]}" if w[:10] == gisteren else f"{w[8:10]}-{w[5:7]} {w[11:16]}"
 
     @app.before_request
     def csrf_controle():
