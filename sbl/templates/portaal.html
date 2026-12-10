@@ -62,6 +62,8 @@
  poll();setInterval(poll,4000);
 })();
 </script>
-{% include "_voortgang.html" %}
-<style>.voortgang{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.2rem}.vk{flex:1 1 200px;background:#fff;border:1px solid #d8dee9;border-radius:12px;padding:.6rem .9rem}.vl{display:block;font-size:.85rem;color:#4b5563}.vn{display:block;font-size:1.6rem;font-weight:800;color:#0b2a5b}.vb{display:block;height:8px;border-radius:4px;background:#e5e7eb;margin-top:.3rem;overflow:hidden}.vb i{display:block;height:100%;background:#ff7a1a}</style>
+<div id="voortgang" style="margin-top:1.2rem"></div>
+<small class="klein" style="display:block;text-align:center">stembureaus, sinds de laatste opruiming · klik voor de lijst</small>
+<script src="{{ url_for('static', filename='voortgang.js') }}"></script>
+<script>SBLVoortgang.render(document.getElementById('voortgang'), {{ voortgang|tojson }});</script>
 {% endblock %}

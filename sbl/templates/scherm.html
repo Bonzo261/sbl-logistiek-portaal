@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0b2a5b">
 
 <script src="{{ url_for('static', filename='geluid.js') }}"></script>
+<script src="{{ url_for('static', filename='voortgang.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='fonts.css') }}">
 <style>
 *{box-sizing:border-box}body{margin:0;font:18px/1.3 "Fira Sans",system-ui,sans-serif;background:#071a3b;color:#e8eefb}
@@ -21,17 +22,13 @@ header h1{margin:0;font-size:1.5rem;font-weight:500;color:#bfdbfe;flex:1}header 
 .kaart .nr{font-size:1.1rem;color:#bfdbfe;font-weight:500}.kaart .n{font-size:3.2rem;font-weight:800;line-height:1}
 .kaart .min{font-size:1rem;color:#e5e7eb}.kaart ul{margin:.4rem 0 0;padding:0;list-style:none;font-size:.95rem}
 .kaart.leeg{opacity:.6}.kaart.groen{background:#14532d}.kaart.oranje{background:#b45309}.kaart.rood{background:#b91c1c}
-.voortgang{display:flex;gap:1rem;padding:0 1.5rem 4rem;flex-wrap:wrap}
-.vk{flex:1 1 260px;background:#10336e;border:1px solid #1d4a94;border-radius:14px;padding:.8rem 1.2rem}
-.vl{display:block;font-size:1.1rem;color:#bfdbfe}.vn{display:block;font-size:2.6rem;font-weight:800;line-height:1.1}
-.vb{display:block;height:10px;border-radius:5px;background:#1d4a94;margin-top:.5rem;overflow:hidden}.vb i{display:block;height:100%;background:#ff7a1a}
 #volledig{position:fixed;right:10px;bottom:10px;opacity:.4;padding:.4rem .8rem;border:0;border-radius:8px;font:inherit}
 </style></head><body>
 <header><img class="logo" src="{{ url_for('static', filename='logo-licht.svg') }}" alt="SBL – StemBureauLogistiek"><h1>Overzicht</h1><div class="tot" id="tot"></div><button type="button" id="geluidknop" class="ikoon" hidden>🔕</button><div class="klok" id="klok">--:--</div></header>
 <div class="storing" id="storing">⚠ STORING – de sms-gateway meldt zich niet</div>
 <div class="nieuw" id="nieuw"></div>
 <div class="raster" id="raster"></div>
-<div class="voortgang" id="voortgang"></div>
+<div id="voortgang" style="padding-bottom:3rem"></div>
 <button id="volledig" onclick="document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()">Volledig scherm</button>
 <script>
 var SLEUTEL={{ sleutel|tojson }}, laatsteId=null;
@@ -46,12 +43,7 @@ function ververs(){
   laatsteId=d.nieuwste;
   document.getElementById('tot').textContent='Klaar vandaag: '+d.klaar_vandaag;
   document.getElementById('storing').style.display=d.storing?'block':'none';
-  var v=d.voortgang,vh='';
-  [['Gemeld','gemeld'],['Opgehaald','opgehaald'],['Aangekomen op centrale locatie','aangekomen']].forEach(function(x){
-   if(v[x[1]]===null)return;
-   vh+='<div class="vk"><span class="vl">'+x[0]+'</span><span class="vn">'+v[x[1]]+' van '+v.totaal+'</span><span class="vb"><i style="width:'+(v.totaal?Math.round(100*v[x[1]]/v.totaal):0)+'%"></i></span></div>';
-  });
-  document.getElementById('voortgang').innerHTML=vh;
+  SBLVoortgang.render(document.getElementById('voortgang'),d.voortgang);
   var n=document.getElementById('nieuw');n.className='nieuw '+d.wachtend_nieuw_niveau;
   n.innerHTML=d.nieuw.length?('<strong>Wacht op routekeuze: '+d.nieuw.length+'</strong> – '+d.nieuw.map(function(i){return esc(i.nr||'?')+' ('+i.min+' min)';}).join(', ')):'Geen berichten die op een route wachten ✔';
   document.getElementById('raster').innerHTML=d.routes.map(function(r){

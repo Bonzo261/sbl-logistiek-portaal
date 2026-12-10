@@ -1282,7 +1282,7 @@ def test_handmatig_toevoegen_en_telefoon_verbergen(client):
     post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
     post(c, "/beheer/stembureaus/opslaan", {"nummer": "7", "naam": "School Z", "adres": "Straat 1", "telefoon": "0612345678", "route_id": "1"}, "/beheer/stembureaus")
     pagina = c.get("/portaal").get_data(as_text=True)
-    assert 'class="plus"' in pagina and "School Z" not in pagina
+    assert 'class="plus"' in pagina and "School Z" not in pagina.split("voortgang.js")[0]  # (de voortgangslijst bevat alle stembureaus)
     post(c, "/bericht/nieuw", {"nummer": "7"}, "/portaal")
     pagina = c.get("/portaal").get_data(as_text=True)
     assert "School Z" in pagina and "0612345678" in pagina
@@ -1700,12 +1700,14 @@ def test_voortgangstellers(client):
     for n in ("5", "5", "6", "7"):          # 5 meldt zich twee keer: telt één keer
         c.post(f"/api/sms?sleutel={k}", json={"message": n})
     d = c.get("/scherm/data.json").get_json()["voortgang"]
-    assert d == {"totaal": 4, "gemeld": 3, "opgehaald": 0, "aangekomen": None}
+    assert {k: d[k] for k in ("totaal", "gemeld", "opgehaald", "aangekomen")} == {"totaal": 4, "gemeld": 3, "opgehaald": 0, "aangekomen": None}
+    assert [x["nr"] for x in d["lijsten"]["gemeld"]["gedaan"]] == [5, 6, 7] and [x["nr"] for x in d["lijsten"]["gemeld"]["nog"]] == [8]
     for bid in (1, 3):
         post(c, f"/bericht/{bid}/route", {"route_id": "1"}, "/portaal")
         post(c, f"/bericht/{bid}/klaar", {}, "/portaal")
     assert c.get("/scherm/data.json").get_json()["voortgang"]["opgehaald"] == 2
-    assert "3 van 4" in c.get("/portaal").get_data(as_text=True)
+    assert '"gemeld": 3' in c.get("/portaal").get_data(as_text=True).replace('"gemeld":3','"gemeld": 3')
+    assert c.get("/static/voortgang.js").status_code == 200
     # centrale locatie aan: derde teller verschijnt
     post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1", "ontvangst": "1"}, "/beheer/bescheiden")
     assert c.get("/scherm/data.json").get_json()["voortgang"]["aangekomen"] == 0

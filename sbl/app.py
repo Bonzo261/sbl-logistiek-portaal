@@ -2375,23 +2375,23 @@ def create_app(config=None):
         return max(0, int((datetime.now(tz) - t).total_seconds() // 60))
 
     def voortgang():
-        """Tellers voor de huidige werkdag: hoeveel stembureaus hebben zich gemeld, zijn opgehaald en zijn aangekomen."""
+        """Tellers over alle gegevens sinds de laatste opruiming: hoeveel stembureaus hebben zich gemeld, zijn opgehaald
+        en zijn aangekomen. Na een verkiezing leg je die vast en ruim je op, zodat je schoon begint; een dag-grens is dus niet nodig."""
         c = db()
-        vandaag = werkdag(nu(app))
-        vanaf = (datetime.now(ZoneInfo(app.config["TIJDZONE"])) - timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")
         totaal = c.execute("SELECT COUNT(*) n FROM stembureau").fetchone()["n"]
         gemeld = {r["stembureau_id"] for r in c.execute(
-            "SELECT stembureau_id, ontvangen FROM bericht WHERE stembureau_id IS NOT NULL AND ontvangen>=?", (vanaf,))
-            if werkdag(r["ontvangen"]) == vandaag}
+            "SELECT stembureau_id FROM bericht WHERE stembureau_id IS NOT NULL")}
         opgehaald = {r["stembureau_id"] for r in c.execute(
-            "SELECT stembureau_id, klaar_op FROM bericht WHERE status='klaar' AND stembureau_id IS NOT NULL AND klaar_op>=?", (vanaf,))
-            if werkdag(r["klaar_op"]) == vandaag}
+            "SELECT stembureau_id FROM bericht WHERE status='klaar' AND stembureau_id IS NOT NULL")}
         uit = {"totaal": totaal, "gemeld": len(gemeld), "opgehaald": len(opgehaald), "aangekomen": None}
+        sets = {"gemeld": gemeld, "opgehaald": opgehaald}
         if ontvangst_aan():
-            uit["aangekomen"] = len({r["stembureau_id"] for r in c.execute(
-                """SELECT b.stembureau_id, o.ontvangen_op FROM ontvangst o JOIN bericht b ON b.id=o.bericht_id
-                   WHERE b.stembureau_id IS NOT NULL AND o.ontvangen_op>=?""", (vanaf,))
-                if werkdag(r["ontvangen_op"]) == vandaag})
+            sets["aangekomen"] = {r["stembureau_id"] for r in c.execute(
+                """SELECT b.stembureau_id FROM ontvangst o JOIN bericht b ON b.id=o.bericht_id
+                   WHERE b.stembureau_id IS NOT NULL""")}
+            uit["aangekomen"] = len(sets["aangekomen"])
+        alle = [(r["id"], {"nr": r["nummer"], "naam": r["naam"]}) for r in c.execute("SELECT id, nummer, naam FROM stembureau ORDER BY nummer")]
+        uit["lijsten"] = {k: {"gedaan": [x for i, x in alle if i in s], "nog": [x for i, x in alle if i not in s]} for k, s in sets.items()}
         return uit
 
     def scherm_gegevens():
