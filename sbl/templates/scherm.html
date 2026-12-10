@@ -41,7 +41,7 @@ function ververs(){
   SBLGeluid.toegestaan(d.geluid);
   if(laatsteId!==null&&d.nieuwste>laatsteId)SBLGeluid.signaal();
   laatsteId=d.nieuwste;
-  document.getElementById('tot').textContent='Klaar vandaag: '+d.klaar_vandaag;
+  document.getElementById('tot').textContent='Klaar: '+d.klaar;
   document.getElementById('storing').style.display=d.storing?'block':'none';
   SBLVoortgang.render(document.getElementById('voortgang'),d.voortgang);
   var n=document.getElementById('nieuw');n.className='nieuw '+d.wachtend_nieuw_niveau;

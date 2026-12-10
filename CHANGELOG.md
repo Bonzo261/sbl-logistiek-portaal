@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+### Gewijzigd
+- De dag-grens (dagwissel om 04:00) is verwijderd: er verspringt niets meer 's nachts. Tijden tonen altijd datum en tijd ("10-12 13:15"), de tellers *Klaar* en *Routes* gelden voor alle gegevens sinds de laatste opruiming. Het rapport per uur blijft chronologisch vanaf 04:00 staan.
 ### Toegevoegd
 - Voortgangstellers onderaan het grote scherm en het portaal: hoeveel stembureaus zich hebben gemeld, zijn opgehaald en (als de controle op de centrale locatie aan staat) zijn aangekomen, "x van x" over alle gegevens sinds de laatste opruiming; klik op een teller voor de lijst met stembureaus die al geteld zijn en die nog niet.
 - Stembureaus kunnen na het invoeren of importeren worden gewijzigd (nummer, naam, adres, telefoon, route) via het potloodje bij Beheer → Stembureaus. Bestaande berichten en aantallen blijven bij het stembureau horen.

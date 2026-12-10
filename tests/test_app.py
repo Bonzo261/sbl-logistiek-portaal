@@ -497,7 +497,7 @@ def test_overzichtsscherm(client):
     k = sleutel(c)
     c.post(f"/api/sms?sleutel={k}", json={"message": "5"})
     d = c.get("/scherm/data.json").get_json()
-    assert [n["nr"] for n in d["nieuw"]] == [5] and len(d["routes"]) == 2 and d["klaar_vandaag"] == 0
+    assert [n["nr"] for n in d["nieuw"]] == [5] and len(d["routes"]) == 2 and d["klaar"] == 0
     post(c, "/bericht/1/route", {"route_id": "1"}, "/portaal")
     d = c.get("/scherm/data.json").get_json()
     assert d["nieuw"] == [] and d["routes"][0]["open"][0]["nr"] == 5 and d["routes"][0]["niveau"] == "groen"
@@ -714,7 +714,7 @@ def test_routes_pagina_stadia(client):
     r = client.get("/routes")
     assert r.status_code == 200
     t = r.get_data(as_text=True)
-    assert "Onderweg" in t and "Klaar vandaag" in t
+    assert "Onderweg" in t and "Klaar" in t
 
 
 def test_gateway_status_en_routes_nummers(client):
@@ -1367,19 +1367,13 @@ def test_api_afzenderfilter(client):
 
 
 def test_tijdstip_filter_met_datum(client):
-    from datetime import datetime, timedelta
-    from sbl.app import nu
     from sbl import rapport
     with client.application.app_context(), client.application.test_request_context():
         f = client.application.jinja_env.filters["tijdstip"]
-        nu_s = nu(client.application)
-        werkdag_nu = (datetime.strptime(nu_s[:16], "%Y-%m-%d %H:%M") - timedelta(hours=4)).strftime("%Y-%m-%d")
-        gisteren = (datetime.strptime(werkdag_nu, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
-        assert f(f"{werkdag_nu} 12:00:00") == "12:00"
-        assert f(f"{gisteren} 21:14:00") == "gisteren 21:14"
-        assert f("2020-03-05 08:01:00") == "05-03 08:01"
+        assert f("2026-03-05 08:01:00") == "05-03 08:01"       # altijd datum en tijd, geen dag-grens
+        assert f("2026-03-06 00:30:00") == "06-03 00:30"
         assert f("") == "" and f(None) == ""
-    # na middernacht hoort nog bij dezelfde werkdag: in het rapport staan de uren chronologisch vanaf 4 uur
+    # in het rapport staan de uren chronologisch vanaf 4 uur, zodat de uren na middernacht achteraan staan
     regels = [{"nummer": 1, "naam": "a", "route_nummer": 1, "ontvangen": "2026-03-18 22:10:00", "toegewezen": "2026-03-18 22:12:00",
                "geaccepteerd": None, "klaar": "2026-03-19 00:30:00"}]
     uren = [u["uur"] for u in rapport.maak_rapport(regels)["per_uur"]]
