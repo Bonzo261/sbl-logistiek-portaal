@@ -3,6 +3,8 @@
 Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a Changelog](https://keepachangelog.com/nl/); versies worden als git-tag (`v1.0.0`) en als Docker-image met dezelfde tag gepubliceerd.
 
 ## [Niet uitgebracht]
+
+## [1.7.0] – 2026-12-10
 ### Gewijzigd
 - De dag-grens (dagwissel om 04:00) is verwijderd: er verspringt niets meer 's nachts. Tijden zijn een label op de kalenderdag: vandaag alleen de tijd, "gisteren 21:14", eerder "05-03 08:01"; de tellers *Klaar* en *Routes* gelden voor alle gegevens sinds de laatste opruiming. Het rapport per uur blijft chronologisch vanaf 04:00 staan.
 ### Toegevoegd
