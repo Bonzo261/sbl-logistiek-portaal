@@ -719,7 +719,7 @@ def create_app(config=None):
                                 WHERE b.status='klaar' ORDER BY b.klaar_op DESC LIMIT 20""").fetchall()
         adviesnrs = {r["id"]: r["nummer"] for r in routes()}
         besch = {k: samenvat(v) for k, v in bescheiden_per_bericht().items()} if instelling("bescheiden_module", "0") == "1" else {}
-        return render_template("portaal.html", besch=besch, nieuw=nieuw, onderweg=onderweg, toegewezen=toegewezen, klaar=klaar,
+        return render_template("portaal.html", voortgang=voortgang(), besch=besch, nieuw=nieuw, onderweg=onderweg, toegewezen=toegewezen, klaar=klaar,
                                nieuwste=db().execute("SELECT COALESCE(MAX(id),0) m FROM bericht").fetchone()["m"],
                                geluid=instelling("geluid_nieuw", "1") == "1",
                                routes=routes(), adviesnrs=adviesnrs)
@@ -2374,6 +2374,26 @@ def create_app(config=None):
         t = datetime.strptime(tekst, "%Y-%m-%d %H:%M:%S").replace(tzinfo=tz)
         return max(0, int((datetime.now(tz) - t).total_seconds() // 60))
 
+    def voortgang():
+        """Tellers voor de huidige werkdag: hoeveel stembureaus hebben zich gemeld, zijn opgehaald en zijn aangekomen."""
+        c = db()
+        vandaag = werkdag(nu(app))
+        vanaf = (datetime.now(ZoneInfo(app.config["TIJDZONE"])) - timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")
+        totaal = c.execute("SELECT COUNT(*) n FROM stembureau").fetchone()["n"]
+        gemeld = {r["stembureau_id"] for r in c.execute(
+            "SELECT stembureau_id, ontvangen FROM bericht WHERE stembureau_id IS NOT NULL AND ontvangen>=?", (vanaf,))
+            if werkdag(r["ontvangen"]) == vandaag}
+        opgehaald = {r["stembureau_id"] for r in c.execute(
+            "SELECT stembureau_id, klaar_op FROM bericht WHERE status='klaar' AND stembureau_id IS NOT NULL AND klaar_op>=?", (vanaf,))
+            if werkdag(r["klaar_op"]) == vandaag}
+        uit = {"totaal": totaal, "gemeld": len(gemeld), "opgehaald": len(opgehaald), "aangekomen": None}
+        if ontvangst_aan():
+            uit["aangekomen"] = len({r["stembureau_id"] for r in c.execute(
+                """SELECT b.stembureau_id, o.ontvangen_op FROM ontvangst o JOIN bericht b ON b.id=o.bericht_id
+                   WHERE b.stembureau_id IS NOT NULL AND o.ontvangen_op>=?""", (vanaf,))
+                if werkdag(r["ontvangen_op"]) == vandaag})
+        return uit
+
     def scherm_gegevens():
         drempel = max(1, int(instelling("scherm_drempel", "15")))
         drempel_acc = max(1, int(instelling("accepteer_drempel", "5")))
@@ -2406,7 +2426,7 @@ def create_app(config=None):
         nieuwste = db().execute("SELECT COALESCE(MAX(id),0) m FROM bericht").fetchone()["m"]
         return {"tijd": nu(app)[11:16], "storing": gateway_storing(), "nieuw": nieuw, "nieuwste": nieuwste,
                 "geluid": instelling("geluid_nieuw", "1") == "1", "routes": routes_uit,
-                "klaar_vandaag": klaar, "drempel": drempel,
+                "klaar_vandaag": klaar, "drempel": drempel, "voortgang": voortgang(),
                 "wachtend_nieuw_niveau": ("rood" if nieuw and nieuw[0]["min"] >= drempel else "oranje" if nieuw else "leeg")}
 
     @app.get("/scherm")

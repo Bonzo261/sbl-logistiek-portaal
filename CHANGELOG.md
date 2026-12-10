@@ -4,6 +4,7 @@ Alle noemenswaardige wijzigingen worden hier bijgehouden. Opzet volgens [Keep a 
 
 ## [Niet uitgebracht]
 ### Toegevoegd
+- Voortgangstellers onderaan het grote scherm en het portaal: hoeveel stembureaus zich hebben gemeld, zijn opgehaald en (als de controle op de centrale locatie aan staat) zijn aangekomen, "x van x" voor de huidige dag (dagwissel 04:00).
 - Stembureaus kunnen na het invoeren of importeren worden gewijzigd (nummer, naam, adres, telefoon, route) via het potloodje bij Beheer → Stembureaus. Bestaande berichten en aantallen blijven bij het stembureau horen.
 
 ## [1.6.1] – 2026-12-09

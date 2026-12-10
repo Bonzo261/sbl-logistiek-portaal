@@ -1688,3 +1688,29 @@ def test_stembureau_wijzigen(client):
     # bestaand bericht blijft aan dit stembureau gekoppeld
     assert "Nieuwe naam" in c.get("/portaal").get_data(as_text=True)
     assert c.get("/beheer/stembureaus/9999/wijzig").status_code == 404
+
+
+def test_voortgangstellers(client):
+    c = client
+    maak_admin(c)
+    post(c, "/beheer/routes", {"aantal": "1"}, "/beheer/koppelingen")
+    for n in ("5", "6", "7", "8"):
+        post(c, "/beheer/stembureaus/opslaan", {"nummer": n, "naam": f"S{n}", "adres": "x", "telefoon": "", "route_id": "1"}, "/beheer/stembureaus")
+    k = sleutel(c)
+    for n in ("5", "5", "6", "7"):          # 5 meldt zich twee keer: telt één keer
+        c.post(f"/api/sms?sleutel={k}", json={"message": n})
+    d = c.get("/scherm/data.json").get_json()["voortgang"]
+    assert d == {"totaal": 4, "gemeld": 3, "opgehaald": 0, "aangekomen": None}
+    for bid in (1, 3):
+        post(c, f"/bericht/{bid}/route", {"route_id": "1"}, "/portaal")
+        post(c, f"/bericht/{bid}/klaar", {}, "/portaal")
+    assert c.get("/scherm/data.json").get_json()["voortgang"]["opgehaald"] == 2
+    assert "3 van 4" in c.get("/portaal").get_data(as_text=True)
+    # centrale locatie aan: derde teller verschijnt
+    post(c, "/beheer/bescheiden", {"actie": "instellingen", "module": "1", "ontvangst": "1"}, "/beheer/bescheiden")
+    assert c.get("/scherm/data.json").get_json()["voortgang"]["aangekomen"] == 0
+    import sqlite3
+    d = sqlite3.connect(c.application.config["DATABASE"])
+    d.execute("INSERT INTO ontvangst (bericht_id, ontvangen_op, door) VALUES (1, strftime('%Y-%m-%d %H:%M:%S','now','localtime'), 'x')")
+    d.commit()
+    assert c.get("/scherm/data.json").get_json()["voortgang"]["aangekomen"] == 1
