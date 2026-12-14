@@ -130,6 +130,21 @@ Besluiten van 28 november 2026. Dit is het ontwerp voor het eerste onderdeel van
 3. Invoer voor het overdrachtsdocument.
 4. Rapportage uitbreiden met de uitkomsten van de controle.
 
+## Invoerscherm voor het contactcentrum
+**Wens (14 december 2026):** een apart scherm voor het contactcentrum, waar medewerkers een melding van een stembureau zelf kunnen opvoeren in plaats van dat die per sms binnenkomt.
+
+**Haalbaarheid: goed.** Het portaal heeft al een bestaande route voor meldingen (sms en API) en een bestaande rol- en rechtenstructuur. Het nieuwe scherm gebruikt dezelfde opslag, dus een handmatig opgevoerde melding gedraagt zich als elke andere melding.
+
+**Ontwerpidee**
+- Een nieuwe rol *contactcentrum* (of een instelling bij de coördinator) die alleen dit scherm ziet, zonder toegang tot beheer, chauffeurs of rapporten.
+- Een eenvoudig formulier: stembureau kiezen (zoeken op nummer of naam), eventueel de aantallen en een opmerking, en opslaan. Het tijdstip van binnenkomst wordt automatisch vastgelegd.
+- Het stembureau komt direct in het portaal, op het scherm en in de voortgangstellers, en volgt daarna het gewone proces.
+- Controle tegen dubbele invoer: een waarschuwing als het stembureau al is gemeld en nog niet is afgerond.
+- Inloggen volgens het bestaande beleid; de keuze voor tweestapsverificatie bij deze rol is nog open.
+- Elke invoer komt met de naam van de medewerker in het logboek.
+
+**Open vragen:** wie ontvangt de melding van het stembureau, een vaste groep of wisselende medewerkers? Moeten ze alleen een melding kunnen opvoeren, of ook zien welke stembureaus al zijn opgehaald? Zijn de aantallen al bekend op het moment van melden?
+
 ## Android-app voor chauffeurs (meldingen en locatie)
 **Besluit (28 november 2026):** geen eigen app. We proberen het eerst met de browser; zie *Pushmeldingen bij een vergrendelde telefoon* in de README. Onderstaande inschatting blijft staan voor als dat later niet genoeg blijkt.
 
