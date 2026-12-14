@@ -68,6 +68,19 @@ De stembescheiden-onderdelen komen als **module die je in Beheer aan of uit zet*
 
 Zo kan een gemeente die alleen de logistiek van de routes wil, de app ongewijzigd blijven gebruiken, en kan een gemeente die ook de stembescheiden wil bijhouden de module aanzetten. De module wordt pas gebouwd als de vraag er daadwerkelijk komt; dit is vastgelegd om er bij het ontwerpen van de basis rekening mee te houden (bijvoorbeeld door de nieuwe tabellen los te houden van de bestaande).
 
+### 4. Inleveren bij decentrale stemopneming (DSO): envelop en kratten apart
+**Wens (14 december 2026):** bij decentrale stemopneming worden de envelop (met het proces-verbaal) en de kratten los van elkaar vervoerd en op de centrale locatie afgegeven. Het portaal moet die twee stromen apart kunnen volgen.
+
+**Haalbaarheid: goed.** De ontvangst op de centrale locatie werkt al per soort stembescheiden en per verkiezing. Nieuw is dat het vervoer per soort verloopt: de envelop kan met een ander voertuig, een andere chauffeur of op een ander moment aankomen dan de kratten.
+
+**Ontwerpidee**
+- Per soort (of groep van soorten) een eigen *aflevering*: bijvoorbeeld "kratten" en "envelop met proces-verbaal". Elke aflevering heeft een eigen status (onderweg, afgegeven) en kan aan een eigen chauffeur of route hangen.
+- Op de ontvangstpagina staat per stembureau wat er al is afgegeven en wat nog ontbreekt, zodat een stembureau pas als *compleet* geldt als beide stromen binnen zijn.
+- Het portaal en het scherm tonen de voortgang per stroom (bijvoorbeeld "envelop: 38 van 42", "kratten: 40 van 42").
+- Uitgangspunt blijft: alleen aantallen en statussen, geen persoonsgegevens, en alles binnen de optionele module Stembescheiden.
+
+**Open vragen:** worden envelop en kratten door dezelfde chauffeur opgehaald maar apart afgeleverd, of door verschillende chauffeurs? Moet de envelop een eigen opdracht (route) krijgen? Wordt er bij de overdracht een zegelnummer of handtekening vastgelegd? Geldt dit alleen voor DSO of ook voor andere vormen van stemopneming?
+
 ## Uitwerking: invoer door de chauffeur (stembescheiden)
 **Status:** stap 1 tot en met 4 zijn gebouwd: module aan/uit, soorten en verkiezingen in Beheer, invoer door de chauffeur bij Klaar, overzicht en correctie voor de coördinator, en totalen in de rapportage, de Excel-download en het archief.
 
